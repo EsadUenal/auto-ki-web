@@ -11,7 +11,6 @@ export default defineRailway(() => {
     healthcheck: "/healthz",
     healthcheckTimeout: 100,
     replicas: { "europe-west4-drams3a": 1 },
-    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     domains: ["app.getenfal.de"],
   });
   const autoKiWeb2 = service("auto-ki-web", {
@@ -20,7 +19,6 @@ export default defineRailway(() => {
     healthcheck: "/healthz",
     healthcheckTimeout: 100,
     replicas: { "europe-west4-drams3a": 1 },
-    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     domains: ["getenfal.de"],
   });
 
