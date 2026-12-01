@@ -29,14 +29,19 @@ import {
   apiAddMessage,
   apiCreateConversation,
   apiDeleteConversation,
-  apiGetConversation,
-  apiListConversations,
+  apiLadeKonversation,
+  apiLadeKonversationen,
   apiPatchConversation,
-  apiListChecks,
+  apiLadeChecks,
   apiGetCheck,
   apiDeleteCheck,
 } from './api/client'
 import type { ApiCheckSummary } from './api/client'
+import {
+  SpeicherFehler,
+  eintragEntfernen, ladenBeginnt, ladenErgebnis, leereListe,
+  type LadeFehlerArt, type ListenZustand, type SpeicherFehlerArt,
+} from './api/historie'
 import type { Conversation, Message, SavedKaufCheck, SavedVerkaufsCheck, KaufCheckForm, KaufCheckResult, VerkaufsCheckForm, VerkaufsCheckResult } from './types'
 
 function newConversation(): Conversation {
@@ -158,7 +163,18 @@ function AppContent() {
   const [conversations, setConversations] = useState<Conversation[]>(() => [newConversation()])
   const [activeId, setActiveId] = useState<string>(conversations[0].id)
   const [pendingAutoMessage] = useState<string | null>(null)
-  const [myChecks, setMyChecks] = useState<ApiCheckSummary[]>([])
+  // HIST-1: Check-Liste mit Phase (lädt/ok/Fehler), Konto- und Anfragebindung.
+  const [checksListe, setChecksListe] = useState<ListenZustand<ApiCheckSummary>>(() => leereListe<ApiCheckSummary>())
+  const myChecks = checksListe.items
+  const checksRef = useRef(checksListe)
+  // Konto der aktuellen Sitzung; späte Antworten eines anderen Kontos werden verworfen.
+  const kontoRef = useRef<number | null>(null)
+  // HIST-1: Unterhaltungsliste — nur Phase/Fehler (die Einträge leben in `conversations`).
+  const [konvPhase, setKonvPhase] = useState<{ laedt: boolean; fehler: LadeFehlerArt | null }>({ laedt: false, fehler: null })
+  const konvAnfrageRef = useRef(0)
+  // HIST-1: Pro Unterhaltung (lokale ID) Lade- bzw. Speicherzustand der Nachrichten.
+  const [nachrichtenFehler, setNachrichtenFehler] = useState<Record<string, LadeFehlerArt>>({})
+  const [speicherFehlerChat, setSpeicherFehlerChat] = useState<Record<string, SpeicherFehlerArt>>({})
   const [savedKaufCheck, setSavedKaufCheck] = useState<SavedKaufCheck | null>(null)
   const [savedVerkaufsCheck, setSavedVerkaufsCheck] = useState<SavedVerkaufsCheck | null>(null)
 
@@ -170,60 +186,133 @@ function AppContent() {
 
   const activeConv = conversations.find((c) => c.id === activeId) ?? conversations[0]
 
-  // ── Konversationen laden wenn Nutzer eingeloggt ist ─────────────────────────
+  // ── Listen laden (konto- und anfragegebunden) ───────────────────────────────
+  const ladeChecks = useCallback(async () => {
+    const konto = kontoRef.current
+    checksRef.current = ladenBeginnt(checksRef.current, konto)
+    const nr = checksRef.current.anfrage
+    setChecksListe(checksRef.current)
+    const erg = await apiLadeChecks()
+    const neu = ladenErgebnis(checksRef.current, konto, nr, erg)
+    if (neu !== checksRef.current) {
+      checksRef.current = neu
+      setChecksListe(neu)
+    }
+  }, [])
+
+  const ladeKonversationen = useCallback(async () => {
+    const konto = kontoRef.current
+    const nr = ++konvAnfrageRef.current
+    setKonvPhase((p) => ({ laedt: true, fehler: p.fehler }))
+    const erg = await apiLadeKonversationen()
+    // Späte Antwort: anderes Konto (Logout/Wechsel) oder neuere Anfrage -> ignorieren.
+    if (kontoRef.current !== konto || konvAnfrageRef.current !== nr) return
+    if (!erg.ok) {
+      // Bereits geladene Unterhaltungen desselben Kontos bleiben erhalten.
+      setKonvPhase({ laedt: false, fehler: erg.fehler })
+      return
+    }
+    setKonvPhase({ laedt: false, fehler: null })
+    if (erg.items.length === 0) return   // leere Standardkonversation behalten
+    const loaded: Conversation[] = erg.items.map((c) => {
+      let carContext: Conversation['carContext']
+      try {
+        const raw = localStorage.getItem(`carCtx_${c.id}`)
+        carContext = raw ? JSON.parse(raw) : undefined
+      } catch {
+        carContext = undefined
+      }
+      return {
+        id: crypto.randomUUID(),
+        backendId: c.id,
+        title: c.title,
+        messages: [],
+        createdAt: parseHistorieZeit(c.created_at) ?? new Date(),
+        carContext,
+      }
+    })
+    const aktuell = conversationsRef.current
+    const nurLeer = aktuell.every((c) => !c.backendId && c.messages.length === 0 && !c.carContext)
+    if (nurLeer) {
+      setConversations(loaded)
+      setActiveId(loaded[0].id)
+      return
+    }
+    // Wiederholtes Laden bei vorhandenen Einträgen: nichts verdoppeln, nichts verwerfen.
+    const bekannt = new Set(aktuell.filter((c) => c.backendId).map((c) => c.backendId))
+    const neue = loaded.filter((c) => !bekannt.has(c.backendId))
+    if (neue.length > 0) setConversations((prev) => [...prev, ...neue])
+  }, [])
+
   useEffect(() => {
+    kontoRef.current = user?.id ?? null
     if (!user) {
       const fresh = newConversation()
       setConversations([fresh])
       setActiveId(fresh.id)
-      setMyChecks([])
+      checksRef.current = leereListe<ApiCheckSummary>(null)
+      setChecksListe(checksRef.current)
+      konvAnfrageRef.current += 1
+      setKonvPhase({ laedt: false, fehler: null })
+      setNachrichtenFehler({})
+      setSpeicherFehlerChat({})
       setSavedKaufCheck(null)
       setSavedVerkaufsCheck(null)
       return
     }
-    apiListChecks().then(setMyChecks)
-    apiListConversations().then((apiConvs) => {
-      if (apiConvs.length === 0) return   // leere Standardkonversation behalten
-      const loaded: Conversation[] = apiConvs.map((c) => {
-        const raw = localStorage.getItem(`carCtx_${c.id}`)
-        const carContext = raw ? JSON.parse(raw) : undefined
-        return {
-          id: crypto.randomUUID(),
-          backendId: c.id,
-          title: c.title,
-          messages: [],
-          createdAt: parseHistorieZeit(c.created_at) ?? new Date(),
-          carContext,
-        }
-      })
-      setConversations(loaded)
-      setActiveId(loaded[0].id)
-    })
-  }, [user])
+    // Kontowechsel ohne Logout dazwischen (vorher war ein ANDERES Konto geladen):
+    // nichts vom vorigen Konto übernehmen. Beim ersten Login (vorher niemand) bleibt
+    // die vorhandene Unterhaltung unangetastet; sonst zeigte `activeId` ins Leere.
+    const vorherigesKonto = checksRef.current.konto
+    if (vorherigesKonto !== null && vorherigesKonto !== user.id) {
+      const behalten = conversationsRef.current.filter((c) => !c.backendId && c.messages.length > 0)
+      const neu = behalten.length > 0 ? behalten : [newConversation()]
+      setConversations(neu)
+      setActiveId(neu[0].id)
+      setNachrichtenFehler({})
+      setSpeicherFehlerChat({})
+    }
+    void ladeChecks()
+    void ladeKonversationen()
+    // Nur bei Kontowechsel neu laden, nicht bei jedem Aktualisieren des User-Objekts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   // ── Nachrichten lazily laden wenn leere Backend-Konversation aktiv wird ─────
   const loadingRef = useRef<string | null>(null)
 
-  useEffect(() => {
-    const conv = conversationsRef.current.find((c) => c.id === activeId)
+  const ladeNachrichten = useCallback(async (localId: string) => {
+    const conv = conversationsRef.current.find((c) => c.id === localId)
     if (!conv?.backendId || conv.messages.length > 0) return
-    if (loadingRef.current === activeId) return
-    loadingRef.current = activeId
-
-    apiGetConversation(conv.backendId).then((full) => {
-      const messages: Message[] = full.messages.map((m) => ({
-        id: String(m.id),
-        role: m.role,
-        content: m.content,
-      }))
-      setConversations((prev) =>
-        prev.map((c) => (c.id === activeId ? { ...c, messages } : c))
-      )
-      loadingRef.current = null
-    }).catch(() => {
-      loadingRef.current = null
+    if (loadingRef.current === localId) return
+    loadingRef.current = localId
+    const konto = kontoRef.current
+    setNachrichtenFehler((p) => {
+      if (!(localId in p)) return p
+      const { [localId]: _weg, ...rest } = p
+      return rest
     })
-  }, [activeId])  // nur bei activeId-Wechsel triggern
+    const erg = await apiLadeKonversation(conv.backendId)
+    if (loadingRef.current === localId) loadingRef.current = null
+    if (kontoRef.current !== konto) return   // Kontowechsel/Logout während der Anfrage
+    if (!erg.ok) {
+      setNachrichtenFehler((p) => ({ ...p, [localId]: erg.fehler }))
+      return
+    }
+    const messages: Message[] = erg.wert.messages.map((m) => ({
+      id: String(m.id),
+      role: m.role,
+      content: m.content,
+    }))
+    // Nur die Unterhaltung, aus der die Anfrage stammt (lokale ID) — nie die gerade aktive.
+    setConversations((prev) =>
+      prev.map((c) => (c.id === localId && c.messages.length === 0 ? { ...c, messages } : c))
+    )
+  }, [])
+
+  useEffect(() => {
+    void ladeNachrichten(activeId)
+  }, [activeId, ladeNachrichten])
 
   // ── Nachrichten im Backend persistieren (nach jeder vollständigen Antwort) ──
   const handleSaveExchange = useCallback(async (
@@ -238,37 +327,53 @@ function AppContent() {
     const conv = conversationsRef.current.find((c) => c.id === convId)
     if (!conv) return
 
+    const konto = kontoRef.current
     let backendId = conv.backendId
 
-    if (!backendId) {
-      // Neue Konversation: im Backend anlegen
-      const title = conv.title !== 'Neuer Chat'
-        ? conv.title
-        : (userText.slice(0, 42) + (userText.length > 42 ? '…' : ''))
-      const apiConv = await apiCreateConversation(title)
-      backendId = apiConv.id
-      if (conv.carContext) {
-        localStorage.setItem(`carCtx_${backendId}`, JSON.stringify(conv.carContext))
+    // HIST-1: Speichern ist nicht mehr still. Ein Fehler wird der Unterhaltung
+    // zugeordnet (lokale ID) und im Chat gemeldet; die Antwort bleibt sichtbar.
+    // KEIN automatischer Retry: ein Timeout kann nach erfolgreichem Schreiben
+    // eintreten, ein zweiter Versuch erzeugte doppelte Nachrichten.
+    try {
+      if (!backendId) {
+        // Neue Konversation: im Backend anlegen
+        const title = conv.title !== 'Neuer Chat'
+          ? conv.title
+          : (userText.slice(0, 42) + (userText.length > 42 ? '…' : ''))
+        const apiConv = await apiCreateConversation(title)
+        backendId = apiConv.id
+        if (kontoRef.current !== konto) return   // Konto hat während der Anfrage gewechselt
+        if (conv.carContext) {
+          try {
+            localStorage.setItem(`carCtx_${backendId}`, JSON.stringify(conv.carContext))
+          } catch { /* privater Modus/voll: Kontext geht nur lokal verloren */ }
+        }
+        const neueId = backendId
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convId ? { ...c, backendId: neueId } : c))
+        )
+      } else if (conv.title === 'Neuer Chat') {
+        // Bestehende Backend-Konversation ohne Titel: updaten
+        const title = userText.slice(0, 42) + (userText.length > 42 ? '…' : '')
+        apiPatchConversation(backendId, title).catch(() => {})
       }
-      setConversations((prev) =>
-        prev.map((c) => (c.id === convId ? { ...c, backendId } : c))
-      )
-    } else if (conv.title === 'Neuer Chat') {
-      // Bestehende Backend-Konversation ohne Titel: updaten
-      const title = userText.slice(0, 42) + (userText.length > 42 ? '…' : '')
-      apiPatchConversation(backendId, title).catch(() => {})
-    }
 
-    // User- und Assistenten-Nachricht speichern
-    await apiAddMessage(backendId, 'user', userText).catch(() => {})
-    await apiAddMessage(backendId, 'assistant', assistantText).catch(() => {})
+      // User- und Assistenten-Nachricht speichern. Die Antwort wird nur nach
+      // erfolgreich bestätigter Frage gespeichert (keine verwaiste Antwort).
+      await apiAddMessage(backendId, 'user', userText)
+      await apiAddMessage(backendId, 'assistant', assistantText)
+    } catch (e) {
+      if (kontoRef.current !== konto) return
+      const art: SpeicherFehlerArt = e instanceof SpeicherFehler ? e.art : 'server'
+      setSpeicherFehlerChat((p) => ({ ...p, [convId]: art }))
+    }
   }, [])
 
   // ── Konversations-Aktionen ───────────────────────────────────────────────────
 
   const refreshChecks = useCallback(() => {
-    apiListChecks().then(setMyChecks)
-  }, [])
+    void ladeChecks()
+  }, [ladeChecks])
 
   const handleSelectCheck = useCallback(async (id: number, typ: 'kauf' | 'verkauf') => {
     try {
@@ -327,7 +432,8 @@ function AppContent() {
 
   const handleDeleteCheck = useCallback(async (id: number) => {
     apiDeleteCheck(id).catch(() => {})
-    setMyChecks((prev) => prev.filter((c) => c.id !== id))
+    checksRef.current = eintragEntfernen(checksRef.current, id)
+    setChecksListe(checksRef.current)
     // Wird genau der geoeffnete Check geloescht, darf die Ansicht nicht auf
     // einem nicht mehr existierenden Objekt stehen bleiben: zurueck auf die
     // Werkzeug-Startseite (der `key` an der Route erzwingt den sauberen
@@ -424,6 +530,12 @@ function AppContent() {
         onDeleteConv={handleDeleteConv}
         onRenameConv={handleRenameConv}
         checks={myChecks}
+        checksLadeFehler={checksListe.phase === 'fehler' ? checksListe.fehler : null}
+        checksLaedt={checksListe.phase === 'laedt'}
+        onChecksNeuLaden={() => { void ladeChecks() }}
+        konvLadeFehler={konvPhase.fehler}
+        konvLaedt={konvPhase.laedt}
+        onKonvNeuLaden={() => { void ladeKonversationen() }}
         onSelectCheck={handleSelectCheck}
         onDeleteCheck={handleDeleteCheck}
         mobileOpen={mobileNavOpen}
@@ -460,6 +572,13 @@ function AppContent() {
                   conversation={activeConv}
                   onMessagesUpdate={handleMessagesUpdate}
                   onSaveExchange={handleSaveExchange}
+                  ladeFehler={nachrichtenFehler[activeConv.id] ?? null}
+                  onLadenWiederholen={() => { void ladeNachrichten(activeConv.id) }}
+                  speicherFehler={speicherFehlerChat[activeConv.id] ?? null}
+                  onSpeicherHinweisSchliessen={() => setSpeicherFehlerChat((p) => {
+                    const { [activeConv.id]: _weg, ...rest } = p
+                    return rest
+                  })}
                   autoMessage={pendingAutoMessage}
                   onAutoMessageDone={() => {}}
                 />

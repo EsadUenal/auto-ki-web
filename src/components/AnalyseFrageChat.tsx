@@ -4,6 +4,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import AntwortHinweis from './AntwortHinweis'
 import { istSpeicherbar } from './chatVerlauf'
+import HistorieHinweis from './HistorieHinweis'
+import { SpeicherFehler, speicherHinweis, type SpeicherFehlerArt } from '../api/historie'
 import {
   streamAnalyseFrage,
   apiListCheckFragen,
@@ -21,6 +23,11 @@ interface QA {
   status?: 'fehler' | 'unvollstaendig'
   /** Das Modell hat am Output-Limit gestoppt (Hinweis steht zusaetzlich im Text). */
   abgeschnitten?: boolean
+  /**
+   * HIST-1: Speichern am Check nicht bestätigt (Fehler oder Timeout — serverseitig kann
+   * trotzdem geschrieben worden sein). Die Antwort bleibt sichtbar und im Folgekontext.
+   */
+  speicher?: 'unbestaetigt'
 }
 
 /**
@@ -35,6 +42,7 @@ interface QA {
  */
 export default function AnalyseFrageChat({
   checkId,
+  ohneSpeicherung = false,
 }: {
   /**
    * ID des gespeicherten Checks. Das Backend lädt den Analysetext selbst daraus
@@ -42,11 +50,15 @@ export default function AnalyseFrageChat({
    * kurz nach dem Speichern des frischen Checks ein.
    */
   checkId?: number
+  /** HIST-1: Der Check selbst konnte nicht gespeichert werden -> Rückfragen sind nicht möglich. */
+  ohneSpeicherung?: boolean
 }) {
   const [qas, setQas] = useState<QA[]>([])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // HIST-1: Speichern einer Rückfrage fehlgeschlagen (kein Retry, Antwort bleibt sichtbar).
+  const [speicherFehler, setSpeicherFehler] = useState<SpeicherFehlerArt | null>(null)
   const [collapsed, setCollapsed] = useState(false)   // Chat-Inhalt zu-/aufklappbar
   const [showScrollBtn, setShowScrollBtn] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
@@ -64,8 +76,20 @@ export default function AnalyseFrageChat({
       try {
         await apiSaveCheckFrage(id, qa.frage, qa.antwort)
         pendingRef.current.shift()
-      } catch {
-        break  // beim nächsten flush erneut versuchen
+      } catch (e) {
+        // HIST-1: KEIN stilles Wiederholen. Ein Timeout kann nach erfolgreichem
+        // Schreiben eintreten; ein zweiter Versuch erzeugte ein doppeltes Paar.
+        // Das Paar wird verworfen, der Nutzer bekommt einen ehrlichen Hinweis.
+        pendingRef.current.shift()
+        // Anzeige und Folgekontext bleiben unverändert; nur der Speicherstatus des Paars wird markiert.
+        setQas((prev) => {
+          let i = -1
+          for (let k = prev.length - 1; k >= 0; k -= 1) {
+            if (prev[k].frage === qa.frage && prev[k].antwort === qa.antwort && !prev[k].speicher) { i = k; break }
+          }
+          return i < 0 ? prev : prev.map((p, k) => (k === i ? { ...p, speicher: 'unbestaetigt' } : p))
+        })
+        setSpeicherFehler(e instanceof SpeicherFehler ? e.art : 'server')
       }
     }
   }, [])
@@ -226,6 +250,9 @@ export default function AnalyseFrageChat({
                         <Loader2 size={15} className="animate-spin text-gray-400" />
                       )}
                       {qa.status === 'unvollstaendig' && <AntwortHinweis art="unvollstaendig" />}
+                      {qa.speicher === 'unbestaetigt' && (
+                        <p className="mt-2 text-[11px] text-amber-800">Speicherung im Verlauf nicht bestätigt</p>
+                      )}
                       {qa.abgeschnitten && (
                         <div className="mt-2">
                           <AntwortHinweis art="abgeschnitten" />
@@ -241,13 +268,21 @@ export default function AnalyseFrageChat({
           {error && (
             <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-3">{error}</p>
           )}
+          {speicherFehler && (
+            <div className="mb-3">
+              <HistorieHinweis kompakt text={speicherHinweis(speicherFehler, 'rueckfrage')}
+                onSchliessen={() => setSpeicherFehler(null)} />
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="flex items-center gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={streaming || checkId == null}
-              placeholder={checkId == null ? 'Analyse wird gespeichert…' : 'Frage zur Analyse…'}
+              placeholder={checkId == null
+                ? (ohneSpeicherung ? 'Rückfragen nicht möglich' : 'Analyse wird gespeichert…')
+                : 'Frage zur Analyse…'}
               // text-base auf Mobile gegen den iOS/Chrome-Auto-Zoom bei Fokus (<16px) —
               // ab sm: zurueck auf die Desktop-Groesse text-sm.
               className="flex-1 text-base sm:text-sm bg-white border border-[#e6e1da] rounded-xl px-4 py-2.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-200/70 transition-colors placeholder-gray-400 disabled:opacity-60"

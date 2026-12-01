@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ShoppingCart, ImagePlus, X, Loader2, CheckCircle, MinusCircle, XCircle, AlertTriangle, Wrench, History, ChevronDown, Store, ArrowRight, Info } from 'lucide-react'
-import { runKaufCheck, apiSaveCheck, apiDealerFromCheck, PaymentRequiredError } from '../api/client'
+import { runKaufCheck, apiSaveCheck, apiDealerFromCheck, apiGetCheck, PaymentRequiredError } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import PurchaseGate, { PaymentReturnHinweis, usePaymentReturn } from './PurchaseGate'
 import SourceBadge from './SourceBadge'
 import AnalyseFrageChat from './AnalyseFrageChat'
+import HistorieHinweis from './HistorieHinweis'
+import CheckSpeicherHinweis from './CheckSpeicherHinweis'
+import { LaufUnklarError, neueLaufId, type SpeicherZustand } from '../api/lauf'
+import { SpeicherFehler, speicherHinweis, type SpeicherFehlerArt } from '../api/historie'
 import EvidenceWhy, { insightsByIds } from './EvidenceWhy'
 import KeyFindings from './KeyFindings'
 import { marktanalyseOf, CollapsibleReport, ResearchFailedCard } from './ResultSummary'
@@ -65,6 +69,12 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
   // erstellten Check trifft sie erst nach dem Speichern ein. runId hält den
   // AnalyseFrageChat über die ID-Zuweisung hinweg stabil (kein Remount).
   const [freshCheckId, setFreshCheckId] = useState<number | undefined>(undefined)
+  // HIST-1: Speichern im Verlauf fehlgeschlagen. Das Ergebnis bleibt sichtbar; kein Retry.
+  const [speicherFehler, setSpeicherFehler] = useState<SpeicherFehlerArt | null>(null)
+  // Nummer des laufenden Checks: späte Speicher-Antworten eines älteren Laufs ändern nichts.
+  const speicherLaufRef = useRef(0)
+  // HIST-2A: Lauf, dessen Speicherung der Server NICHT bestätigt hat (oder Ausgang unklar).
+  const [laufInfo, setLaufInfo] = useState<{ laufId: string; zustand: SpeicherZustand } | null>(null)
   const [runId, setRunId] = useState(0)
 
   // §Punkt 4 (additiv): kommt der Nutzer vom AutoFinder ("Mit KaufCheck
@@ -149,6 +159,24 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
   // verbrauchen. Ein useRef-Flag wirkt dagegen SOFORT, synchron.
   const submittingRef = useRef(false)
 
+  // HIST-2A: gespeicherten Check des Laufs anzeigen (nach Statusabfrage oder Speichern).
+  function zeigeGespeichertenCheck(checkId: number) {
+    const meinLauf = speicherLaufRef.current
+    apiGetCheck(checkId).then(
+      (full) => {
+        if (speicherLaufRef.current !== meinLauf) return
+        setResult(full.ergebnis as unknown as KaufCheckResult)
+        setFreshCheckId(full.id)
+        setLaufInfo(null)
+        onCheckSaved?.()
+      },
+      () => {
+        if (speicherLaufRef.current !== meinLauf) return
+        setError('Der gespeicherte Check konnte gerade nicht geladen werden. Er steht in deinem Verlauf.')
+      },
+    )
+  }
+
   async function runCheck(retry = false) {
     if (submittingRef.current) return
     submittingRef.current = true
@@ -157,9 +185,14 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
     setResult(null)
     setPaymentRequired(false)
     setFreshCheckId(undefined)   // neue Prüfung → alte Check-ID verwerfen
+    setSpeicherFehler(null)
+    setLaufInfo(null)
+    const meinLauf = ++speicherLaufRef.current
+    // HIST-2A: Kennung VOR dem Request — bei verlorener Antwort lässt sich der Lauf wiederfinden.
+    const laufId = neueLaufId()
     setRunId((n) => n + 1)        // frischen Chat-Kontext erzwingen
     try {
-      const res = await runKaufCheck(form, screenshot, retry)
+      const res = await runKaufCheck(form, screenshot, retry, laufId)
       setResult(res)
       setTimeout(
         () => document.getElementById('kauf-result')?.scrollIntoView({ behavior: 'smooth' }),
@@ -168,16 +201,35 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
       // §4: Bei research_failed KEINEN Check speichern (Kontingent wurde erstattet,
       // der Check gilt nicht als abgeschlossen).
       if (res.research_status === 'research_failed') return
-      // Im Backend speichern; die zurückgegebene ID koppelt die Analyse-Rückfragen.
+      // HIST-2A: Der Server hat den Check bereits gespeichert (check_id) — kein zweiter Request.
+      if (res.check_id != null) {
+        setFreshCheckId(res.check_id)
+        onCheckSaved?.()
+        return
+      }
+      if (res.speicher_status === 'ausstehend' || res.speicher_status === 'fehlgeschlagen') {
+        setLaufInfo({ laufId: res.lauf_id ?? laufId, zustand: res.speicher_status })
+        return
+      }
+      // Älterer Server ohne Speicherstatus: bisheriger Speicher-Request (HIST-1-Hinweis bei Fehler).
       const titel = [form.marke, form.modell, form.baujahr].filter(Boolean).join(' ')
       apiSaveCheck('kauf', titel, form, res, res.lauf_id)
-        .then((saved) => {
-          setFreshCheckId(saved.id)
-          onCheckSaved?.()
-        })
-        .catch(() => {})
+        .then(
+          (saved) => {
+            if (speicherLaufRef.current !== meinLauf) return
+            setFreshCheckId(saved.id)
+            onCheckSaved?.()
+          },
+          (e: unknown) => {
+            if (speicherLaufRef.current !== meinLauf) return
+            setSpeicherFehler(e instanceof SpeicherFehler ? e.art : 'server')
+          },
+        )
     } catch (err) {
-      if (err instanceof PaymentRequiredError) {
+      if (err instanceof LaufUnklarError) {
+        // Antwort verloren: Status prüfen statt blind erneut (bezahlt) analysieren.
+        if (speicherLaufRef.current === meinLauf) setLaufInfo({ laufId: err.laufId, zustand: 'unklar' })
+      } else if (err instanceof PaymentRequiredError) {
         setPaymentRequired(true)
       } else {
         setError((err as Error).message)
@@ -453,6 +505,23 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
             <ReportSkeleton />
           </>
         )}
+        {laufInfo && !savedCheck && (
+          <CheckSpeicherHinweis
+            key={laufInfo.laufId + laufInfo.zustand}
+            typ='kauf'
+            laufId={laufInfo.laufId}
+            zustand={laufInfo.zustand}
+            titel={[form.marke, form.modell, form.baujahr].filter(Boolean).join(' ')}
+            formular={form}
+            ergebnis={result}
+            onGespeichert={(id) => { setFreshCheckId(id); setLaufInfo(null); onCheckSaved?.() }}
+            onCheckOeffnen={zeigeGespeichertenCheck}
+            onSchliessen={() => setLaufInfo(null)}
+          />
+        )}
+        {result && result.research_status !== 'research_failed' && speicherFehler && !savedCheck && (
+          <HistorieHinweis text={speicherHinweis(speicherFehler, 'check')} onSchliessen={() => setSpeicherFehler(null)} />
+        )}
         {result && result.research_status === 'research_failed' ? (
           <ResearchFailedCard nachricht={result.bericht} onRetry={() => runCheck(true)} loading={loading} />
         ) : (
@@ -462,6 +531,7 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
               checkId={savedCheck ? savedCheck.id : freshCheckId}
               chatKey={savedCheck ? `saved-${savedCheck.id}` : `fresh-${runId}`}
               form={form}
+              ohneSpeicherung={!savedCheck && (speicherFehler !== null || laufInfo !== null)}
             />
           )
         )}
@@ -586,9 +656,11 @@ function KaufCheckReport({
   checkId,
   chatKey,
   form,
+  ohneSpeicherung = false,
 }: {
   result: KaufCheckResult
   checkId?: number
+  ohneSpeicherung?: boolean
   chatKey: string
   form: KaufCheckForm
 }) {
@@ -710,6 +782,7 @@ function KaufCheckReport({
       <AnalyseFrageChat
         key={chatKey}
         checkId={checkId}
+        ohneSpeicherung={ohneSpeicherung}
       />
     </div>
   )

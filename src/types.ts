@@ -583,6 +583,10 @@ export interface KaufCheckResult {
   /** Vom Backend ausgestellter Nachweis des Laufs — beim Speichern zurueckreichen.
    *  Nur damit gilt ein gespeicherter Check serverseitig als echt (Security Block 2). */
   lauf_id?: string
+  /** HIST-2A: vom Server gespeicherter Check (null = nicht gespeichert). */
+  check_id?: number | null
+  /** HIST-2A: "gespeichert" | "ausstehend" | "fehlgeschlagen" (fehlt bei älteren Servern). */
+  speicher_status?: 'gespeichert' | 'ausstehend' | 'fehlgeschlagen' | string | null
   // KaufCheck-Backend-Freeze (P0-1/P1-3/P1-4/P2-5) — alle additiv, alte
   // gespeicherte Checks besitzen diese Felder nicht (defensiv optional).
   identitaet_konfidenz?: IdentitaetKonfidenz
@@ -780,6 +784,10 @@ export interface VerkaufsCheckResult {
   /** Vom Backend ausgestellter Nachweis des Laufs — beim Speichern zurueckreichen.
    *  Nur damit gilt ein gespeicherter Check serverseitig als echt (Security Block 2). */
   lauf_id?: string
+  /** HIST-2A: vom Server gespeicherter Check (null = nicht gespeichert). */
+  check_id?: number | null
+  /** HIST-2A: "gespeichert" | "ausstehend" | "fehlgeschlagen" (fehlt bei älteren Servern). */
+  speicher_status?: 'gespeichert' | 'ausstehend' | 'fehlgeschlagen' | string | null
   // Phase 4 (optional; alte Checks besitzen diese Felder nicht)
   listing_analyse?: ListingAnalyse | null
   inserat_optimierung?: InseratOptimierung | null

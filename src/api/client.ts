@@ -1,4 +1,9 @@
 import { deuteStreamEreignis } from './streamEreignis'
+import {
+  ladeEinzel, ladeListe, speichere,
+  type EinzelErgebnis, type ListenErgebnis,
+} from './historie'
+import { LaufUnklarError, istAusgangUnklar, ladeLaufStatus, type LaufAbfrage } from './lauf'
 import type {
   InseratOptimierung,
   KaufCheckForm,
@@ -259,14 +264,12 @@ async function checkFetch(path: string, init?: RequestInit): Promise<Response> {
   })
 }
 
-export async function apiListChecks(): Promise<ApiCheckSummary[]> {
-  try {
-    const res = await checkFetch('')
-    if (!res.ok) return []
-    return res.json()
-  } catch {
-    return []
-  }
+/**
+ * HIST-1: liefert NICHT mehr bei jedem Fehler `[]`. "Leer" (ok, items = [])
+ * und "nicht geladen" (ok = false) sind getrennte Ergebnisse.
+ */
+export function apiLadeChecks(): Promise<ListenErgebnis<ApiCheckSummary>> {
+  return ladeListe<ApiCheckSummary>(() => checkFetch(''))
 }
 
 export async function apiSaveCheck(
@@ -279,12 +282,19 @@ export async function apiSaveCheck(
   // lauf_id: Nachweis aus der Antwort des Check-Laufs. Das Backend prueft ihn
   // serverseitig; ohne ihn wird der Check zwar gespeichert, gilt aber nicht als
   // echter, bezahlter Lauf (dann keine Inserats-Optimierung).
-  const res = await checkFetch('', {
+  // Wirft nur `SpeicherFehler` (mit Art). Bewusst KEIN automatischer Retry:
+  // `check_lauf.einloese` verbraucht den Nachweis schon VOR dem Schreiben, und
+  // ein Timeout kann nach erfolgreichem Schreiben eintreten — ein zweiter
+  // Versuch erzeugte einen doppelten Eintrag ohne Nachweis.
+  return speichere<ApiCheckDetail>(() => checkFetch('', {
     method: 'POST',
     body: JSON.stringify({ typ, titel, eingabe, ergebnis, lauf_id: laufId }),
-  })
-  if (!res.ok) throw new Error('Check speichern fehlgeschlagen')
-  return res.json()
+  }))
+}
+
+/** HIST-2A: Zustand eines eigenen Check-Laufs (z. B. nach verlorener Antwort). */
+export function apiLaufStatus(laufId: string): Promise<LaufAbfrage> {
+  return ladeLaufStatus(() => checkFetch(`/lauf/${laufId}`))
 }
 
 export async function apiGetCheck(id: number): Promise<ApiCheckDetail> {
@@ -319,11 +329,11 @@ export async function apiSaveCheckFrage(
   frage: string,
   antwort: string,
 ): Promise<void> {
-  const res = await checkFetch(`/${checkId}/fragen`, {
+  // Wirft nur `SpeicherFehler`.
+  await speichere<unknown>(() => checkFetch(`/${checkId}/fragen`, {
     method: 'POST',
     body: JSON.stringify({ frage, antwort }),
-  })
-  if (!res.ok) throw new Error('Frage konnte nicht gespeichert werden')
+  }))
 }
 
 // ── Dealer (Phase 5) ──────────────────────────────────────────────────────────
@@ -410,26 +420,19 @@ async function convFetch(path: string, init?: RequestInit): Promise<Response> {
   })
 }
 
-export async function apiListConversations(): Promise<ApiConversation[]> {
-  try {
-    const res = await convFetch('')
-    if (!res.ok) return []
-    return res.json()
-  } catch {
-    return []
-  }
+/** HIST-1: "leer" und "nicht geladen" sind getrennte Ergebnisse (siehe `apiLadeChecks`). */
+export function apiLadeKonversationen(): Promise<ListenErgebnis<ApiConversation>> {
+  return ladeListe<ApiConversation>(() => convFetch(''))
 }
 
 export async function apiCreateConversation(title: string): Promise<ApiConversation> {
-  const res = await convFetch('', { method: 'POST', body: JSON.stringify({ title }) })
-  if (!res.ok) throw new Error('Konversation anlegen fehlgeschlagen')
-  return res.json()
+  // Wirft nur `SpeicherFehler`.
+  return speichere<ApiConversation>(() => convFetch('', { method: 'POST', body: JSON.stringify({ title }) }))
 }
 
-export async function apiGetConversation(id: number): Promise<ApiConversationDetail> {
-  const res = await convFetch(`/${id}`)
-  if (!res.ok) throw new Error('Konversation nicht gefunden')
-  return res.json()
+/** Nachrichten einer Unterhaltung; ein Fehler ist NICHT "keine Nachrichten". */
+export function apiLadeKonversation(id: number): Promise<EinzelErgebnis<ApiConversationDetail>> {
+  return ladeEinzel<ApiConversationDetail>(() => convFetch(`/${id}`))
 }
 
 export async function apiPatchConversation(id: number, title: string): Promise<void> {
@@ -445,12 +448,11 @@ export async function apiAddMessage(
   role: 'user' | 'assistant',
   content: string,
 ): Promise<ApiMessage> {
-  const res = await convFetch(`/${convId}/messages`, {
+  // Wirft nur `SpeicherFehler`; kein Retry (Duplikate wären möglich).
+  return speichere<ApiMessage>(() => convFetch(`/${convId}/messages`, {
     method: 'POST',
     body: JSON.stringify({ role, content }),
-  })
-  if (!res.ok) throw new Error('Nachricht speichern fehlgeschlagen')
-  return res.json()
+  }))
 }
 
 // ---- Chat verlauf item (backend format) ----
@@ -1083,6 +1085,7 @@ export async function runKaufCheck(
   form: KaufCheckForm,
   screenshot: string | null,
   retry = false,
+  laufId?: string,
 ): Promise<KaufCheckResult> {
   const ausstattungListe = form.ausstattung
     .split(/[,\n]+/)
@@ -1112,6 +1115,9 @@ export async function runKaufCheck(
     // Backend akzeptiert es weiterhin für ältere Clients.
     servicehistorie: form.servicehistorie || undefined,
     bild_base64: screenshot ?? undefined,
+    // HIST-2A: Kennung vor dem Lauf + Anzeigeform -> der Server speichert den Check selbst.
+    lauf_id: laufId,
+    formular: laufId ? form : undefined,
   }
 
   // §22: "Erneut versuchen" nach research_failed erzwingt frische Tavily-Calls
@@ -1126,15 +1132,23 @@ export async function runKaufCheck(
       body: JSON.stringify(body),
     })
   } catch {
+    // Keine Antwort: der Lauf kann trotzdem serverseitig abgeschlossen sein.
+    if (laufId) throw new LaufUnklarError(laufId)
     throw new Error(BACKEND_NICHT_ERREICHBAR)
   }
 
   if (response.status === 402) throw new PaymentRequiredError()
+  if (laufId && istAusgangUnklar(response.status)) throw new LaufUnklarError(laufId)
   if (!response.ok) {
     throw new Error(consumerServiceError('Der KaufCheck', response.status))
   }
 
-  return response.json() as Promise<KaufCheckResult>
+  try {
+    return (await response.json()) as KaufCheckResult
+  } catch {
+    if (laufId) throw new LaufUnklarError(laufId)
+    throw new Error(consumerServiceError('Der KaufCheck', response.status))
+  }
 }
 
 // ---- Verkaufs-Check ----
@@ -1198,10 +1212,14 @@ export async function runVerkaufsCheck(
   form: VerkaufsCheckForm,
   images: string[],
   retry = false,
+  laufId?: string,
 ): Promise<VerkaufsCheckResult> {
   const body = {
     ...verkaufsBody(form),
     bild_base64: images[0] ?? undefined,  // Backend nimmt aktuell ein Bild
+    // HIST-2A: siehe runKaufCheck.
+    lauf_id: laufId,
+    formular: laufId ? form : undefined,
   }
 
   // §22: "Erneut versuchen" nach research_failed erzwingt frische Tavily-Calls
@@ -1216,15 +1234,22 @@ export async function runVerkaufsCheck(
       body: JSON.stringify(body),
     })
   } catch {
+    if (laufId) throw new LaufUnklarError(laufId)
     throw new Error(BACKEND_NICHT_ERREICHBAR)
   }
 
   if (response.status === 402) throw new PaymentRequiredError()
+  if (laufId && istAusgangUnklar(response.status)) throw new LaufUnklarError(laufId)
   if (!response.ok) {
     throw new Error(consumerServiceError('Der VerkaufsCheck', response.status))
   }
 
-  return response.json() as Promise<VerkaufsCheckResult>
+  try {
+    return (await response.json()) as VerkaufsCheckResult
+  } catch {
+    if (laufId) throw new LaufUnklarError(laufId)
+    throw new Error(consumerServiceError('Der VerkaufsCheck', response.status))
+  }
 }
 
 /**

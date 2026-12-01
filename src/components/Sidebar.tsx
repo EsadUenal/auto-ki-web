@@ -18,6 +18,7 @@ import {
   type SidebarSelection,
 } from './sidebarSelection'
 import type { ApiCheckSummary } from '../api/client'
+import type { LadeFehlerArt } from '../api/historie'
 import type { Conversation } from '../types'
 
 const ABO_CONFIG = {
@@ -36,6 +37,13 @@ interface SidebarProps {
   onDeleteConv: (id: string) => void
   onRenameConv: (id: string, newTitle: string) => void
   checks: ApiCheckSummary[]
+  /** HIST-1: Laden der Check-/Unterhaltungslisten fehlgeschlagen bzw. läuft (Einträge bleiben erhalten). */
+  checksLadeFehler?: LadeFehlerArt | null
+  checksLaedt?: boolean
+  onChecksNeuLaden?: () => void
+  konvLadeFehler?: LadeFehlerArt | null
+  konvLaedt?: boolean
+  onKonvNeuLaden?: () => void
   onSelectCheck: (id: number, typ: 'kauf' | 'verkauf') => void
   onDeleteCheck: (id: number) => void
   /** Nur für Mobile/Tablet (< md): steuert den Off-Canvas-Zustand der Sidebar.
@@ -48,6 +56,8 @@ export default function Sidebar({
   conversations, selection, onNewChat, onSelectConv,
   onDeleteConv, onRenameConv,
   checks, onSelectCheck, onDeleteCheck,
+  checksLadeFehler = null, checksLaedt = false, onChecksNeuLaden,
+  konvLadeFehler = null, konvLaedt = false, onKonvNeuLaden,
   mobileOpen = false, onMobileClose,
 }: SidebarProps) {
   const navigate = useNavigate()
@@ -105,6 +115,30 @@ export default function Sidebar({
   // Callbacks (onSelectCheck / onDeleteCheck).
   const kaufChecks = checks.filter((c) => c.typ === 'kauf').slice(0, HISTORY_SIDEBAR_MAX)
   const verkaufChecks = checks.filter((c) => c.typ === 'verkauf').slice(0, HISTORY_SIDEBAR_MAX)
+
+  // HIST-1: Ladefehler der Verlaufslisten sichtbar machen — "nicht geladen" ist
+  // nicht "leer". Bereits geladene Einträge bleiben darunter stehen.
+  function renderLadeHinweis(
+    was: string, fehler: LadeFehlerArt | null, laedt: boolean, onNeuLaden?: () => void,
+  ) {
+    if (!fehler) return null
+    const grund = fehler === 'anmeldung'
+      ? 'Deine Anmeldung gilt nicht mehr.'
+      : fehler === 'netz' ? 'Keine Verbindung.' : 'Der Server antwortet gerade nicht.'
+    return (
+      <div className="px-3 pt-5" role="status">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
+          <p>{was} konnte nicht geladen werden. {grund} Gespeicherte Einträge sind nicht gelöscht.</p>
+          {fehler === 'anmeldung' ? null : onNeuLaden && (
+            <button type="button" onClick={onNeuLaden} disabled={laedt}
+              className="mt-1.5 rounded-md bg-white px-2 py-1 font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100 disabled:opacity-50">
+              {laedt ? 'Lädt…' : 'Erneut laden'}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   function renderCheckSection(
     titel: string,
@@ -348,6 +382,7 @@ export default function Sidebar({
               </div>
             </div>
           )}
+          {renderLadeHinweis('Der Chat-Verlauf', konvLadeFehler, konvLaedt, onKonvNeuLaden)}
           {conversations.length > 0 && (
             <div className="px-3 pt-5">
               <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider flex items-center gap-1.5">
@@ -430,6 +465,7 @@ export default function Sidebar({
             </div>
           )}
 
+          {renderLadeHinweis('Die Check-Historie', checksLadeFehler, checksLaedt, onChecksNeuLaden)}
           {renderCheckSection('KaufCheck', ShoppingCart, 'text-blue-400', kaufChecks, 'kauf')}
           {renderCheckSection('VerkaufsCheck', TrendingUp, 'text-green-400', verkaufChecks, 'verkauf')}
       </div>

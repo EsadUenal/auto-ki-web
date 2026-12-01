@@ -6,6 +6,8 @@ import { streamChat } from '../api/client'
 import { baueVerlauf } from './chatVerlauf'
 import SourceBadge from './SourceBadge'
 import AntwortHinweis from './AntwortHinweis'
+import HistorieHinweis from './HistorieHinweis'
+import { ladeFehlerText, speicherHinweis, type LadeFehlerArt, type SpeicherFehlerArt } from '../api/historie'
 import type { CarContext, Conversation, Message, SourceMeta } from '../types'
 
 interface ChatViewProps {
@@ -18,11 +20,20 @@ interface ChatViewProps {
    * in den falschen Thread schreiben.
    */
   onSaveExchange?: (userText: string, assistantText: string, conversationId: string) => void
+  /** HIST-1: Nachrichten dieser Unterhaltung konnten nicht geladen werden. */
+  ladeFehler?: LadeFehlerArt | null
+  onLadenWiederholen?: () => void
+  /** HIST-1: Der letzte Austausch konnte nicht im Verlauf gespeichert werden. */
+  speicherFehler?: SpeicherFehlerArt | null
+  onSpeicherHinweisSchliessen?: () => void
   autoMessage?: string | null
   onAutoMessageDone?: () => void
 }
 
-export default function ChatView({ conversation, onMessagesUpdate, onSaveExchange, autoMessage, onAutoMessageDone }: ChatViewProps) {
+export default function ChatView({
+  conversation, onMessagesUpdate, onSaveExchange, autoMessage, onAutoMessageDone,
+  ladeFehler = null, onLadenWiederholen, speicherFehler = null, onSpeicherHinweisSchliessen,
+}: ChatViewProps) {
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [statusText, setStatusText] = useState('')
@@ -241,13 +252,25 @@ export default function ChatView({ conversation, onMessagesUpdate, onSaveExchang
       style={{ background: 'radial-gradient(120% 80% at 50% -8%, #fefdfb 0%, #faf7f3 42%, #f3efe9 100%)' }}
     >
       <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto scrollbar-thin">
+        {ladeFehler && (
+          <div className="max-w-3xl mx-auto px-4 pt-4">
+            <HistorieHinweis text={ladeFehlerText(ladeFehler, 'Die Nachrichten dieser Unterhaltung konnten')}
+              onWiederholen={onLadenWiederholen} />
+          </div>
+        )}
+        {speicherFehler && (
+          <div className="max-w-3xl mx-auto px-4 pt-4">
+            <HistorieHinweis text={speicherHinweis(speicherFehler, 'nachricht')}
+              onSchliessen={onSpeicherHinweisSchliessen} />
+          </div>
+        )}
         {conversation.carContext && (
           <CarPanels
             car={conversation.carContext}
             onPanelClick={(prompt) => { if (!isStreaming) handleSend(prompt) }}
           />
         )}
-        {isEmpty && !conversation.carContext && (
+        {isEmpty && !conversation.carContext && !ladeFehler && (
           <WelcomeScreen
             onSuggestion={(t) => {
               setInput(t)
