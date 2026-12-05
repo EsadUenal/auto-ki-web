@@ -56,7 +56,7 @@ function angebot(name: string, preis: string, beschreibung: string) {
 
 /** Pricing V1 (eingefroren): identische Werte wie Landing/PricingView. */
 const ANGEBOTE = [
-  angebot('ENFAL Free', '0', '5 AutoFinder-Suchen und 20 KI-Chat-Nachrichten pro Monat, Autokosten-Rechner unbegrenzt'),
+  angebot('ENFAL Free', '0', '5 AutoFinder-Suchen und 5 KI-Chat-Nachrichten pro Monat, Autokosten-Rechner unbegrenzt'),
   angebot('KaufCheck', '5.99', 'Einmaliger KaufCheck, Guthaben verfällt nicht'),
   angebot('VerkaufsCheck', '8.99', 'Einmaliger VerkaufsCheck, Guthaben verfällt nicht'),
   {

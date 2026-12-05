@@ -23,8 +23,9 @@ test('A: Free zeigt 5 AutoFinder-Suchen pro Monat', () => {
   assert.match(pricing, />0 €</)
 })
 
-test('B: Free zeigt 20 KI-Chat-Nachrichten pro Monat', () => {
-  assert.match(pricing, /20 KI-Chat-Nachrichten pro Monat/)
+test('B: Free zeigt 5 KI-Chat-Nachrichten pro Monat (SEC-05)', () => {
+  assert.match(pricing, /'5 KI-Chat-Nachrichten pro Monat'/)
+  assert.doesNotMatch(pricing, /'20 KI-Chat-Nachrichten/)
 })
 
 test('C: KaufCheck kostet 5,99 € einmalig', () => {

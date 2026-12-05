@@ -19,7 +19,7 @@ import { RETURN_TO_KEY } from './autofinder/logic'
 
 const FREE_FEATURES = [
   { icon: <Search size={16} />, text: '5 AutoFinder-Suchen pro Monat' },
-  { icon: <MessageSquare size={16} />, text: '20 KI-Chat-Nachrichten pro Monat' },
+  { icon: <MessageSquare size={16} />, text: '5 KI-Chat-Nachrichten pro Monat' },
   { icon: <Calculator size={16} />, text: 'Autokosten unbegrenzt' },
   { icon: <User size={16} />, text: 'ENFAL Account und gespeicherte Verläufe' },
 ]

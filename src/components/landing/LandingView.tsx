@@ -121,7 +121,7 @@ const FAQ = [
   {
     frage: 'Ist ENFAL kostenlos?',
     antwort: 'Der Einstieg ist kostenlos. Ohne Konto kannst du eine AutoFinder-Demo-Suche pro Tag '
-      + 'machen. Mit einem kostenlosen Konto bekommst du 5 AutoFinder-Suchen und 20 KI-Chat-Nachrichten '
+      + 'machen. Mit einem kostenlosen Konto bekommst du 5 AutoFinder-Suchen und 5 KI-Chat-Nachrichten '
       + 'pro Monat, der Autokosten-Rechner ist unbegrenzt nutzbar. Kauf- und VerkaufsCheck sind '
       + 'kostenpflichtig.',
   },
@@ -344,7 +344,7 @@ export default function LandingView() {
                 icon: <MessageSquare size={20} aria-hidden="true" />, farbe: 'text-blue-600 bg-blue-50',
                 titel: 'KI-Chat', to: CHAT_ROUTE, cta: 'Chat öffnen',
                 text: 'Fragen zu Modellen, Motoren, Wartung oder einem konkreten Inserat, in normaler Sprache und mit Bezug auf deine Fahrzeugdaten.',
-                punkte: ['20 Nachrichten pro Monat im kostenlosen Konto', '100 Nachrichten pro Monat mit ENFAL Plus'],
+                punkte: ['5 Nachrichten pro Monat im kostenlosen Konto', '100 Nachrichten pro Monat mit ENFAL Plus'],
               },
             ].map((w, i) => (
               <Reveal key={w.titel} verzoegerung={i * 110}>
@@ -476,7 +476,7 @@ export default function LandingView() {
             <div className="mt-12 grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1.25fr] lg:items-end">
               {[
                 { titel: 'ENFAL Free', preis: '0 €', zusatz: 'dauerhaft kostenlos',
-                  punkte: ['5 AutoFinder-Suchen / Monat', '20 KI-Chat-Nachrichten / Monat', 'Autokosten unbegrenzt'] },
+                  punkte: ['5 AutoFinder-Suchen / Monat', '5 KI-Chat-Nachrichten / Monat', 'Autokosten unbegrenzt'] },
                 { titel: 'KaufCheck', preis: '5,99 €', zusatz: 'einmalig',
                   punkte: ['1 KaufCheck', 'Guthaben verfällt nicht'] },
                 { titel: 'VerkaufsCheck', preis: '8,99 €', zusatz: 'einmalig',

@@ -124,9 +124,10 @@ test('E: Free-Konto nennt 5 AutoFinder-Suchen pro Monat', () => {
   assert.match(view, /5 AutoFinder-Suchen/)
 })
 
-test('F: Free-Konto nennt 20 KI-Chat-Nachrichten pro Monat', () => {
-  assert.match(view, /20 Nachrichten pro Monat/)
-  assert.match(view, /20 KI-Chat-Nachrichten/)
+test('F: Free-Konto nennt 5 KI-Chat-Nachrichten pro Monat (SEC-05)', () => {
+  assert.match(view, /'5 Nachrichten pro Monat im kostenlosen Konto'/)
+  assert.match(view, /5 KI-Chat-Nachrichten/)
+  assert.doesNotMatch(view, /20 (KI-Chat-)?Nachrichten/)
 })
 
 test('E/F: kein "unbegrenzt" bei AutoFinder oder Chat — nur bei Autokosten', () => {
