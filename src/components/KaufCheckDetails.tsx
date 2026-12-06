@@ -5,6 +5,7 @@ import EvidenceWhy, { insightsByIds, Quelle } from './EvidenceWhy'
 import { MarketMetrics } from './ResultSummary'
 import { fahrzeugTitel } from './fahrzeugTitel'
 import { istTechnikEingeschraenkt } from './empfehlungsBox'
+import { KiPreisschaetzungKarte } from './KiPreisschaetzungKarte'
 import { TECHNICAL_COVERAGE_LABEL, baueVehicleIdentityFelder } from './kaufcheckEvidence'
 import type {
   KaufCheckResult, Kaufaktion, Pruefliste, Kaufaktionen, KaufCheckForm,
@@ -122,8 +123,11 @@ export function MarktpreisModul({
         )}
       </div>
       {noMarket ? (
-        <div className="mt-3">
+        <div className="mt-3 space-y-3">
           <NoMarketCard technicalCoverage={result.technical_coverage} />
+          {/* Optionale grobe KI-Schätzung: eigener Block mit fester Kennzeichnung,
+              kein Marktpreis und kein Einfluss auf Urteil oder Statusfelder. */}
+          <KiPreisschaetzungKarte schaetzung={result.ki_preisschaetzung} />
         </div>
       ) : (
         <MarketMetrics

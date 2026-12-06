@@ -1,3 +1,4 @@
+import type { KiPreisschaetzung } from './components/kiPreisschaetzung'
 export type SourceType = 'datenbank' | 'web' | 'gemischt' | 'gespräch' | 'unbekannt'
 export type TrustLevel = 'hoch' | 'mittel' | 'niedrig' | 'keine' | 'unbekannt'
 
@@ -580,6 +581,8 @@ export interface KaufCheckResult {
   // Reliability-Sprint (optional; alte Checks besitzen diese Felder nicht)
   price_assessment?: PriceAssessment | null
   research_status?: ResearchStatus
+  /** Grobe KI-Preisschätzung (kein Marktpreis, kein Urteil). Fehlt bei Altberichten, null ohne Spanne. */
+  ki_preisschaetzung?: KiPreisschaetzung | null
   /** Vom Backend ausgestellter Nachweis des Laufs — beim Speichern zurueckreichen.
    *  Nur damit gilt ein gespeicherter Check serverseitig als echt (Security Block 2). */
   lauf_id?: string
@@ -781,6 +784,8 @@ export interface VerkaufsCheckResult {
   // Reliability-Sprint (optional; alte Checks besitzen diese Felder nicht)
   price_assessment?: PriceAssessment | null
   research_status?: ResearchStatus
+  /** Grobe KI-Preisschätzung (kein Marktpreis, kein Urteil). Fehlt bei Altberichten, null ohne Spanne. */
+  ki_preisschaetzung?: KiPreisschaetzung | null
   /** Vom Backend ausgestellter Nachweis des Laufs — beim Speichern zurueckreichen.
    *  Nur damit gilt ein gespeicherter Check serverseitig als echt (Security Block 2). */
   lauf_id?: string

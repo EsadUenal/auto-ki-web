@@ -16,6 +16,7 @@ import { marktanalyseOf, VerkaufMarketMetrics, NextSteps, CollapsibleReport, Res
 import type { VerkaufsCheckForm, VerkaufsCheckResult, SavedVerkaufsCheck } from '../types'
 import { useAuth } from '../context/AuthContext'
 import PurchaseGate, { PaymentReturnHinweis, usePaymentReturn } from './PurchaseGate'
+import { KiPreisschaetzungKarte } from './KiPreisschaetzungKarte'
 
 const ZUSTAND_OPTIONS = [
   { value: 'sehr_gut', label: 'Sehr gut', desc: 'Kaum Gebrauchsspuren, gepflegt' },
@@ -246,9 +247,9 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-gray-500">ENFAL · VerkaufsCheck</span>
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 tracking-[-0.03em] leading-[1.0]">
-            Was dein Auto
+            Dein Auto
             <br />
-            <span className="text-gray-400">wirklich wert ist.</span>
+            <span className="text-gray-400">klug verkaufen.</span>
           </h1>
         </div>
 
@@ -606,8 +607,8 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
               className="w-full py-3.5 text-white rounded-xl font-semibold text-sm transition-all disabled:opacity-40 disabled:saturate-50 flex items-center justify-center gap-2"
               style={{ background: 'linear-gradient(180deg, #22c55e 0%, #16a34a 100%)', boxShadow: '0 10px 24px -8px rgba(22,163,74,0.5), inset 0 1px 0 rgba(255,255,255,0.3)' }}>
               {loading
-                ? <><Loader2 size={16} className="animate-spin" /> Berechne Preisspanne…</>
-                : <><TrendingUp size={16} /> Verkaufswert ermitteln</>}
+                ? <><Loader2 size={16} className="animate-spin" /> Analysiere dein Fahrzeug…</>
+                : <><TrendingUp size={16} /> Verkauf vorbereiten</>}
             </button>
           )}
         </form>
@@ -738,6 +739,10 @@ function VerkaufsReport({
           Die Marktorientierung ist dort ein eigener Abschnitt, der auch den
           ehrlichen Fallback trägt. Alte gespeicherte Checks haben den Plan nicht:
           für sie bleibt die neutrale Karte darunter. */}
+      {/* Optionale grobe KI-Schätzung: eigener Block mit fester Kennzeichnung, kein
+          Marktpreis; die deterministische Strategie darüber/darunter bleibt unberührt. */}
+      <KiPreisschaetzungKarte schaetzung={result.ki_preisschaetzung} />
+
       {result.verkaufsplan && <VerkaufsPlan plan={result.verkaufsplan} />}
 
       {!hatPlan && !hasPreise && result.research_status === 'completed_no_market' && (
