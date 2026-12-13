@@ -21,8 +21,9 @@ import {
 } from './kraftstoffReferenz'
 import AutokostenErgebnis from './AutokostenErgebnis'
 
+// Auf Touch-Geraeten 16 px: unter 16 px zoomt iOS Safari beim Antippen und bleibt gezoomt.
 const inputCls =
-  'w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300 transition-colors'
+  'w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm [@media(pointer:coarse)]:text-base focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300 transition-colors'
 
 function GroupTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (

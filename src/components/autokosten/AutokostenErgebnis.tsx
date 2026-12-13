@@ -271,7 +271,7 @@ function WasWaereWenn({ basisForm, basis }: { basisForm: AutokostenForm; basis: 
             <div className="relative">
               <input
                 inputMode="decimal"
-                className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300"
+                className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm [@media(pointer:coarse)]:text-base pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300"
                 value={sim[feld] as string}
                 onChange={(ev) => setSim((f) => ({ ...f, [feld]: ev.target.value }))}
               />
@@ -286,7 +286,7 @@ function WasWaereWenn({ basisForm, basis }: { basisForm: AutokostenForm; basis: 
           <div className="relative">
             <input
               inputMode="decimal"
-              className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300"
+              className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm [@media(pointer:coarse)]:text-base pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50 focus:border-orange-300"
               value={sim[preisFeld] as string}
               onChange={(ev) => setSim((f) => ({ ...f, [preisFeld]: ev.target.value }))}
             />
@@ -417,7 +417,7 @@ function Vergleich({ formA, a }: { formA: AutokostenForm; a: Ergebnis }) {
           </span>
           <input
             inputMode="decimal"
-            className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300/50"
+            className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm [@media(pointer:coarse)]:text-base focus:outline-none focus:ring-2 focus:ring-orange-300/50"
             value={formB[preisFeldB] as string}
             onChange={(ev) => setFormB((f) => ({ ...f, [preisFeldB]: ev.target.value }))}
           />
@@ -430,7 +430,7 @@ function Vergleich({ formA, a }: { formA: AutokostenForm; a: Ergebnis }) {
             <div className="relative">
               <input
                 inputMode="decimal"
-                className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50"
+                className="w-full rounded-lg border border-[#e6e1da] bg-white px-3 py-2 text-sm [@media(pointer:coarse)]:text-base pr-16 focus:outline-none focus:ring-2 focus:ring-orange-300/50"
                 value={formB[feld] as string}
                 onChange={(ev) => setFormB((f) => ({ ...f, [feld]: ev.target.value }))}
               />

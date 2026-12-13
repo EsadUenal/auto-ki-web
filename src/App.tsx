@@ -521,7 +521,9 @@ function AppContent() {
   })
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
+    // h-full statt h-screen: iOS Safari rechnet 100vh ohne seine Leisten. Die Huelle waere dann hoeher als
+    // der sichtbare Bereich, das Dokument liesse sich verschieben und der Menuekopf verschwaende.
+    <div className="flex h-full overflow-hidden bg-white">
       <Sidebar
         conversations={sidebarConversations}
         selection={selection}

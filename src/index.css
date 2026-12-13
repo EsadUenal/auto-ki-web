@@ -398,3 +398,10 @@
 /* Sichtbarer Tastaturfokus in Navigation und KaufCheck-Ergebnis (vorhandene Farbwerte). */
 .ez-nav :is(a, button, input):focus-visible { outline: 2px solid #3d382f; outline-offset: -2px; }
 .kc-ergebnis :is(a, button, summary, input, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+/* Gemeinsame Regel fuer alle Eingabefelder: iOS Safari zoomt beim Fokus auf Felder unter 16 px und
+   bleibt danach gezoomt, auch nach dem Seitenwechsel. Nur auf Touch-Geraeten; Desktop und manuelles
+   Zoomen bleiben unveraendert. `#root` schlaegt die Utility-Klasse `text-sm` an den Feldern. */
+@media (pointer: coarse) {
+  #root :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { font-size: 16px; }
+}
