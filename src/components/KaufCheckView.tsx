@@ -12,10 +12,12 @@ import { LaufUnklarError, neueLaufId, type SpeicherZustand } from '../api/lauf'
 import { SpeicherFehler, speicherHinweis, type SpeicherFehlerArt } from '../api/historie'
 import EvidenceWhy, { insightsByIds } from './EvidenceWhy'
 import KeyFindings from './KeyFindings'
+import { VorDemKaufKlaeren, PruefSpruenge, springeZuId } from './KaufCheckUebersicht'
+import { empfehlungsBedingung, istBedingteEmpfehlung, offenePunkte, wichtigsterSchritt } from './kaufcheckOffenePunkte'
 import { marktanalyseOf, CollapsibleReport, ResearchFailedCard } from './ResultSummary'
 import {
   fahrzeugTitel, DatenbasisZeile, MarktpreisModul, LaufleistungKarte, FahrzeugprofilKarte,
-  PruefplanBereich, KaufLoadingStatus, EmpfehlungsGruende, PreisDimensionZeile,
+  PruefplanBereich, KaufLoadingStatus, EmpfehlungsGruende, PreisDimensionZeile, marktpreisStatus,
 } from './KaufCheckDetails'
 import { formatiereHuEingabe } from './huEingabe'
 import { istTechnikEingeschraenkt, NEUTRALE_BOX } from './empfehlungsBox'
@@ -675,6 +677,13 @@ function KaufCheckReport({
       }
     : basisStyle
   const subtitle = fahrzeugTitel(result, form)
+  const bedingt = istBedingteEmpfehlung(result.empfehlung) && !istTechnikEingeschraenkt(result)
+  const naechsterSchritt = bedingt
+    ? wichtigsterSchritt(offenePunkte(result.kaufaktionen, result.insights))
+    : null
+  const bedingung = bedingt ? empfehlungsBedingung(result.empfehlung) : null
+  // Nennt der Prüfpunkt dieselbe Sache wie die Bedingung, erscheint er nicht doppelt.
+  const zusatzpunkt = naechsterSchritt && !bedingung?.wort.test(naechsterSchritt) ? naechsterSchritt : null
 
   // Phase 1: nur die je Entscheidung referenzierten Insights (Backend-validiert).
   const risikoInsights = insightsByIds(result.insights, result.risiko_evidence_ids)
@@ -685,6 +694,9 @@ function KaufCheckReport({
     .filter((i) => !risikoIds.has(i.id))
   const preisInsights = insightsByIds(result.insights, result.preis_evidence_ids)
   const marktanalyse = marktanalyseOf(result.insights)
+  // Sprunglink nur, wenn die Preisübersicht mehr zeigt als Angebotspreis und Status.
+  const hatPreisdetails = result.research_status === 'completed_no_market'
+    || result.marktpreis_min != null || result.marktpreis_max != null || marktanalyse?.median_eur != null
   // §29: IDs, die bereits in den eigenständigen "Warum"-Blöcken stehen — Key
   // Findings rendern dieselbe Insight-Karte nicht nochmal komplett.
   const shownInsightIds = new Set([
@@ -694,38 +706,79 @@ function KaufCheckReport({
   ])
 
   return (
-    <div id="kauf-result" className="mt-10 space-y-4">
+    <div id="kauf-result" className="kc-ergebnis mt-10 space-y-4">
       <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-[#a49c92]">Analyse-Ergebnis</p>
 
       {/* 1) Fahrzeug + finale Kaufentscheidung. Die Empfehlung ist das alleinige
           Hauptsignal — kein gleichwertiges Preis-Badge mehr daneben (§3); der
           Marktpreis bekommt weiter unten sein eigenes Modul. */}
-      <div className={`rounded-2xl p-5 sm:p-6 border ${recStyle.bg}`}>
-        <div className="flex items-start gap-3.5">
+      <div className={`rounded-2xl p-4 sm:p-6 border ${bedingt ? 'bg-white border-amber-300' : recStyle.bg}`}>
+        {subtitle && (
+          <h2 className="mb-3 border-b border-black/10 pb-3 text-lg font-bold leading-snug text-gray-900">{subtitle}</h2>
+        )}
+        {/* Bei Vorbehalt tritt das Symbol der Empfehlung zurück: klein und grau. */}
+        <div className={`flex items-start ${bedingt ? 'gap-2 [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:text-gray-500' : 'gap-3.5'}`}>
           {recStyle.icon}
           <div className="min-w-0 flex-1">
-            <p className={`text-[11px] font-bold uppercase tracking-[0.18em] mb-1 opacity-80 ${recStyle.label_cls}`}>
-              Kaufempfehlung
+            <p className={`text-[11px] font-bold uppercase tracking-[0.18em] mb-1 ${bedingt ? 'text-gray-600' : recStyle.label_cls}`}>
+              {bedingt ? 'Bedingte Empfehlung' : 'Kaufempfehlung'}
             </p>
-            <p className={`text-xl sm:text-2xl font-bold tracking-[-0.01em] leading-tight ${recStyle.label_cls}`}>
+            <p className={bedingt
+              ? 'text-lg font-bold leading-tight text-gray-900'
+              : `text-xl sm:text-2xl font-bold tracking-[-0.01em] leading-tight ${recStyle.label_cls}`}>
               {/* Backend-Entscheidung (app/empfehlungs_policy.py) hat Vorrang: bei
                   eingeschränkter Fahrzeugidentität steht hier "Analyse
                   eingeschränkt – …" statt eines generischen "Unbekannt". Alte
                   gespeicherte Checks ohne dieses Feld fallen auf das Label zurück. */}
               {result.empfehlung_anzeige || recStyle.label}
             </p>
-            {result.empfehlung_hinweis && (
-              <p className="mt-1.5 text-sm text-gray-700">{result.empfehlung_hinweis}</p>
-            )}
-            {subtitle && <p className="mt-1.5 text-sm text-gray-600">{subtitle}</p>}
-            <PreisDimensionZeile result={result} />
-            <DatenbasisZeile datenbasis={result.datenbasis} />
           </div>
         </div>
+        {bedingt && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5">
+            <AlertTriangle size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" />
+            <div className="min-w-0">
+              <p className="text-base font-bold leading-snug text-amber-900">{bedingung?.titel ?? 'Vor dem Kauf prüfen'}</p>
+              {bedingung?.art === 'preis' && (
+                <p className="mt-0.5 text-sm font-medium leading-snug text-gray-900">
+                  Marktpreis: {marktpreisStatus(result) ?? 'Nicht bewertbar'}
+                </p>
+              )}
+              {zusatzpunkt && (
+                <p className="mt-0.5 text-sm font-medium leading-snug text-gray-900">
+                  {bedingung ? `Außerdem offen: ${zusatzpunkt}` : zusatzpunkt}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+        {result.empfehlung_hinweis && (
+          <p className="mt-2 text-sm text-gray-700">{result.empfehlung_hinweis}</p>
+        )}
+        {bedingung?.art !== 'preis' && <PreisDimensionZeile result={result} />}
+        {hatPreisdetails && (
+          <a
+            href="#kc-preis"
+            onClick={(e) => { e.preventDefault(); springeZuId('kc-preis') }}
+            className="mt-1 inline-flex items-center gap-1 rounded py-0.5 text-sm font-medium text-blue-700 hover:text-blue-900"
+          >
+            Preisdetails ansehen <ArrowRight size={13} aria-hidden="true" />
+          </a>
+        )}
+        <DatenbasisZeile datenbasis={result.datenbasis} />
       </div>
 
-      {/* Phase 5: Dealer-Übernahme — nur für Händler-Konten, nur bei gespeichertem Check. */}
-      <DealerAddButton checkId={checkId} />
+      {/* 2) Offene Punkte zu diesem Fahrzeug und direkte Wege in die Prüflisten. */}
+      <VorDemKaufKlaeren kaufaktionen={result.kaufaktionen} insights={result.insights} />
+      <PruefSpruenge kaufaktionen={result.kaufaktionen} />
+
+      {/* 3) Angebotspreis, Stand der Preisbewertung, grobe KI-Schätzung. */}
+      <MarktpreisModul result={result} marktanalyse={marktanalyse} angebotspreis={form.preis} />
+      {preisInsights.length > 0 && (
+        <div className="px-1">
+          <EvidenceWhy label="Warum diese Preisbewertung?" insights={preisInsights} />
+        </div>
+      )}
 
       {(result.empfehlung_gruende?.length ?? 0) > 0 ? (
         <div className="px-1">
@@ -740,7 +793,13 @@ function KaufCheckReport({
         </div>
       )}
 
-      {/* 2) Konkrete Erkenntnisse / Risiken. */}
+      {/* Phase 5: Dealer-Übernahme — nur für Händler-Konten, nur bei gespeichertem Check. */}
+      <DealerAddButton checkId={checkId} />
+
+      {/* 4) Die vier Prüflisten (P1-3, Kernfeature). */}
+      <PruefplanBereich kaufaktionen={result.kaufaktionen} insights={result.insights} checkId={checkId} fahrzeug={form} />
+
+      {/* Konkrete Erkenntnisse / Risiken. */}
       <KeyFindings findings={result.key_findings} insights={result.insights} shownInsightIds={shownInsightIds} />
       {risikoInsights.length > 0 && (
         <div className="px-1">
@@ -751,19 +810,8 @@ function KaufCheckReport({
         </div>
       )}
 
-      {/* 3) Laufleistung & Wartung (P2-5) — rendert sich selbst weg, wenn nichts vorliegt. */}
+      {/* 5) Laufleistung & Wartung (P2-5) — rendert sich selbst weg, wenn nichts vorliegt. */}
       <LaufleistungKarte kontext={result.laufleistungskontext} />
-
-      {/* 4) Vor dem Kauf prüfen — die vier Prüflisten (P1-3, Kernfeature). */}
-      <PruefplanBereich kaufaktionen={result.kaufaktionen} insights={result.insights} checkId={checkId} fahrzeug={form} />
-
-      {/* 5) Marktpreis — eigenes Modul, MIT und OHNE belastbare Marktdaten. */}
-      <MarktpreisModul result={result} marktanalyse={marktanalyse} />
-      {preisInsights.length > 0 && (
-        <div className="px-1">
-          <EvidenceWhy label="Warum diese Preisbewertung?" insights={preisInsights} />
-        </div>
-      )}
 
       {/* 6) Fahrzeug-/Datenkontext (P1-4 + Web-Identität bei DB-Miss). */}
       <FahrzeugprofilKarte

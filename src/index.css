@@ -394,3 +394,7 @@
   .kc-print-item-hint { margin: 1mm 0 0; font-size: 10px; color: #8a5a00; }
   .kc-print-footer { margin-top: 6mm; font-size: 9px; color: #999; }
 }
+
+/* Sichtbarer Tastaturfokus in Navigation und KaufCheck-Ergebnis (vorhandene Farbwerte). */
+.ez-nav :is(a, button, input):focus-visible { outline: 2px solid #3d382f; outline-offset: -2px; }
+.kc-ergebnis :is(a, button, summary, input, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

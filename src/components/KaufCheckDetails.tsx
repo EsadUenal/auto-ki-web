@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search, Car, MessageCircle, FileText, Gauge, Printer } from 'lucide-react'
+import { Search, Car, MessageCircle, FileText, Gauge, Printer, ChevronDown, CircleSlash, BadgeEuro } from 'lucide-react'
 import EvidenceWhy, { insightsByIds, Quelle } from './EvidenceWhy'
 import { MarketMetrics } from './ResultSummary'
 import { fahrzeugTitel } from './fahrzeugTitel'
@@ -56,7 +56,7 @@ export { fahrzeugTitel }
 
 export function DatenbasisZeile({ datenbasis }: { datenbasis?: string[] }) {
   if (!datenbasis?.length) return null
-  return <p className="text-xs text-gray-400 mt-1.5">Datenbasis: {datenbasis.join(' · ')}</p>
+  return <p className="text-xs text-gray-600 mt-1.5">Datenbasis: {datenbasis.join(' · ')}</p>
 }
 
 // ── Marktpreis — eigenes Modul (§10) ──────────────────────────────────────────
@@ -90,38 +90,49 @@ export function NoMarketCard({ technicalCoverage }: { technicalCoverage?: Techni
   )
 }
 
+/** Stand der Marktpreisbewertung für Karte und Preisübersicht. null = nicht bewertbar.
+ *  Die grobe KI-Spanne fließt bewusst nicht ein. */
+export function marktpreisStatus(result: KaufCheckResult): string | null {
+  if (result.research_status === 'completed_no_market') return null
+  if (result.price_assessment && result.price_assessment.verdict !== 'unbekannt') return result.price_assessment.label
+  const preisKey = result.preis_bewertung?.toLowerCase()
+  return preisKey && preisKey !== 'unbekannt' ? (PREIS_LABEL[preisKey] ?? formatUnbekannterPreiswert(preisKey)) : null
+}
+
 export function MarktpreisModul({
   result,
   marktanalyse,
+  angebotspreis,
 }: {
   result: KaufCheckResult
   marktanalyse?: Marktanalyse
+  angebotspreis?: number
 }) {
   const noMarket = result.research_status === 'completed_no_market'
   const hatMarktdaten =
     result.marktpreis_min != null || result.marktpreis_max != null || marktanalyse?.median_eur != null
-  // Sehr alter Check: weder Marktdaten noch ein bekannter Status -> lieber gar
-  // nichts rendern als ein leeres/irreführendes Modul.
-  if (!noMarket && !hatMarktdaten) return null
 
-  const preisKey = result.preis_bewertung?.toLowerCase()
-  const preisLabel =
-    result.price_assessment && result.price_assessment.verdict !== 'unbekannt'
-      ? result.price_assessment.label
-      : preisKey && preisKey !== 'unbekannt'
-        ? (PREIS_LABEL[preisKey] ?? formatUnbekannterPreiswert(preisKey))
-        : null
-
+  // Drei Werte, jeder mit eigener Herkunft. Was fehlt, bleibt als fehlend stehen.
+  const preisLabel = marktpreisStatus(result)
+  const status = preisLabel ?? 'Nicht bewertbar'
   return (
-    <div className="bg-white border border-[#e6e1da] rounded-2xl p-5 sm:p-6 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-[#a49c92]">Marktpreis</p>
-        {!noMarket && preisLabel && (
-          <span className="px-2 py-1 rounded-lg text-xs font-semibold bg-[#faf8f5] text-gray-700 border border-[#eee7dd]">
-            {preisLabel}
-          </span>
-        )}
-      </div>
+    <section id="kc-preis" tabIndex={-1} aria-label="Preis" className="scroll-mt-4 bg-white border border-[#e6e1da] rounded-2xl p-5 sm:p-6 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="min-w-0">
+          <dt className="text-xs font-medium text-gray-600">Angebotspreis</dt>
+          <dd className="mt-0.5 text-lg font-bold text-gray-900">
+            {angebotspreis ? `${angebotspreis.toLocaleString('de-DE')} €` : 'Nicht angegeben'}
+          </dd>
+          {angebotspreis ? <dd className="text-xs text-gray-500">Deine Angabe zum Inserat</dd> : null}
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs font-medium text-gray-600">Marktpreisbewertung</dt>
+          <dd className="mt-0.5 flex items-center gap-1.5 text-lg font-bold text-gray-900">
+            {!preisLabel ? <CircleSlash size={16} aria-hidden="true" /> : <BadgeEuro size={16} aria-hidden="true" />}
+            {status}
+          </dd>
+        </div>
+      </dl>
       {noMarket ? (
         <div className="mt-3 space-y-3">
           <NoMarketCard technicalCoverage={result.technical_coverage} />
@@ -130,13 +141,13 @@ export function MarktpreisModul({
           <KiPreisschaetzungKarte schaetzung={result.ki_preisschaetzung} />
         </div>
       ) : (
-        <MarketMetrics
+        hatMarktdaten && <MarketMetrics
           marktpreisMin={result.marktpreis_min}
           marktpreisMax={result.marktpreis_max}
           marktanalyse={marktanalyse}
         />
       )}
-    </div>
+    </section>
   )
 }
 
@@ -614,11 +625,16 @@ function PrueflisteCard({
   if (spezifisch.length === 0 && basis.length === 0) return null
 
   return (
-    <div className="bg-white border border-[#e6e1da] rounded-2xl p-5 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
+    <section
+      id={`kc-liste-${liste.bereich}`}
+      tabIndex={-1}
+      aria-labelledby={`kc-liste-${liste.bereich}-titel`}
+      className="min-w-0 scroll-mt-4 bg-white border border-[#e6e1da] rounded-2xl p-5 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]"
+    >
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           {BEREICH_ICON[liste.bereich] ?? null}
-          <p className="text-sm font-semibold text-gray-800 truncate">{liste.export_title}</p>
+          <h3 id={`kc-liste-${liste.bereich}-titel`} className="text-sm font-semibold text-gray-800">{liste.export_title}</h3>
         </div>
         <button
           type="button"
@@ -650,13 +666,16 @@ function PrueflisteCard({
         </div>
       )}
 
+      {spezifisch.length === 0 && (
+        <p className="mb-2 text-xs text-gray-600">Keine eigenen Punkte zu diesem Fahrzeug.</p>
+      )}
+
       {basis.length > 0 && (
-        <div>
-          {spezifisch.length > 0 && (
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
-              Allgemeine Prüfung
-            </p>
-          )}
+        <details className="group border-t border-gray-100 pt-2">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded py-1 text-sm font-medium text-gray-700 hover:text-gray-900">
+            <ChevronDown size={15} aria-hidden="true" className="shrink-0 -rotate-90 transition-transform group-open:rotate-0" />
+            Allgemeine Prüfpunkte ({basis.length})
+          </summary>
           <ul className="divide-y divide-gray-100">
             {basis.map((a) => (
               <PruefpunktItem
@@ -668,9 +687,9 @@ function PrueflisteCard({
               />
             ))}
           </ul>
-        </div>
+        </details>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -690,10 +709,10 @@ export function PruefplanBereich({
   if (!kaufaktionen) return null
 
   const listen = [
-    kaufaktionen.besichtigung,
-    kaufaktionen.probefahrt,
     kaufaktionen.verkaeuferfragen,
     kaufaktionen.dokumente,
+    kaufaktionen.besichtigung,
+    kaufaktionen.probefahrt,
   ].filter((l) => l && ((l.fahrzeugspezifisch?.length ?? 0) > 0 || (l.basis?.length ?? 0) > 0))
 
   if (listen.length === 0) return null
@@ -704,8 +723,8 @@ export function PruefplanBereich({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-[#a49c92]">Vor dem Kauf prüfen</p>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <p className="text-[11px] font-bold tracking-[0.22em] uppercase text-[#a49c92]">Prüflisten</p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-3">
         {listen.map((l) => (
           <PrueflisteCard
             key={l.bereich}
@@ -764,7 +783,7 @@ export function PreisDimensionZeile({ result }: { result: KaufCheckResult }) {
   // zu Schwachstellen und Wartung liegt keine belegte Aussage vor. Die Preisgrenze bleibt sichtbar.
   const technikEingeschraenkt = istTechnikEingeschraenkt(result)
   return (
-    <p className="mt-1 text-xs text-gray-500">
+    <p className="mt-1.5 text-xs text-gray-600">
       {!technikEingeschraenkt && <>Technische Einschätzung · </>}
       {ohneMarkt
         ? <>Preis: <span className="font-medium">nicht bewertbar</span> (keine belastbare Marktpreisbasis)</>

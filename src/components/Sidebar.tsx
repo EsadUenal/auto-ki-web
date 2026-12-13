@@ -4,7 +4,7 @@ import {
   MessageSquare, ShoppingCart, TrendingUp, Plus, Clock,
   LogIn, LogOut, Pencil, Trash2, Check, X, CreditCard,
   Settings, HelpCircle, ChevronUp, Zap, Star, Crown, Store, Car, Calculator,
-  Sparkles,
+  Sparkles, ChevronDown, ClipboardList,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -14,7 +14,7 @@ import {
 } from './autofinder/logic'
 import ConfirmDialog from './ConfirmDialog'
 import {
-  formatHistorieZeit, istChatAktiv, istCheckAktiv, istSucheAktiv, werkzeugMarkierung,
+  formatHistorieZeit, istChatAktiv, istCheckAktiv, istRoute, istSucheAktiv, werkzeugMarkierung,
   type SidebarSelection,
 } from './sidebarSelection'
 import type { ApiCheckSummary } from '../api/client'
@@ -67,6 +67,29 @@ export default function Sidebar({
   const [editingConvId, setEditingConvId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const editInputRef = useRef<HTMLInputElement>(null)
+
+  // "Neuer Chat" und der Chatverlauf gehören zum Chat-Kontext; gespeicherte
+  // Fahrzeugchecks haben einen eigenen, überall erreichbaren Einstieg.
+  const imChat = istRoute(location.pathname, '/chat')
+  const [checksOffen, setChecksOffen] = useState(true)
+
+  // Mobiles Menü per Tastatur: Fokus ins Menü, Escape schließt, danach zurück
+  // zum auslösenden Knopf.
+  const schliessenRef = useRef<HTMLButtonElement>(null)
+  const schliessenFnRef = useRef(onMobileClose)
+  schliessenFnRef.current = onMobileClose
+  useEffect(() => {
+    if (!mobileOpen) return
+    const vorher = document.activeElement as HTMLElement | null
+    const fokus = setTimeout(() => schliessenRef.current?.focus(), 60)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') schliessenFnRef.current?.() }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      clearTimeout(fokus)
+      document.removeEventListener('keydown', onKey)
+      if (vorher?.isConnected) vorher.focus()
+    }
+  }, [mobileOpen])
 
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -149,8 +172,8 @@ export default function Sidebar({
   ) {
     if (list.length === 0) return null
     return (
-      <div className="px-3 pt-5">
-        <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider flex items-center gap-1.5">
+      <div className="pt-2">
+        <p className="px-3 pb-1 text-xs font-medium text-sidebar-text/70 flex items-center gap-1.5">
           <Icon size={11} /> {titel}
         </p>
         <div className="space-y-0.5 mt-1">
@@ -164,7 +187,7 @@ export default function Sidebar({
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center gap-2 pr-8 ${
                   aktiv
                     ? 'bg-sidebar-active text-white'
-                    : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text'
+                    : 'text-sidebar-text hover:bg-sidebar-hover'
                 }`}
               >
                 <Icon size={12} className={`shrink-0 ${aktiv ? 'text-white' : iconCls}`} />
@@ -181,7 +204,7 @@ export default function Sidebar({
                 onClick={(e) => { e.stopPropagation(); setLoeschZiel({ art: 'check', id: check.id, titel: check.titel }) }}
                 title="Löschen"
                 aria-label={`Eintrag ${check.titel} löschen`}
-                className={`absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/check:flex p-1 rounded transition-colors ${
+                className={`absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/check:flex group-focus-within/check:flex p-1 rounded transition-colors ${
                   aktiv ? 'text-white/80 hover:text-white hover:bg-white/15' : 'text-sidebar-muted hover:text-red-400 hover:bg-sidebar-hover'
                 }`}
               >
@@ -241,6 +264,31 @@ export default function Sidebar({
     onMobileClose?.()
   }
 
+  function renderNavLink({ to, Icon, label }: { to: string; Icon: typeof ShoppingCart; label: string }) {
+    // Primaer orange ist ein Werkzeug NUR, wenn kein gespeicherter Eintrag
+    // geoeffnet ist. Sonst traegt der konkrete History-Eintrag die Markierung
+    // und das Werkzeug zeigt hoechstens dezent, wo man sich befindet.
+    const mark = werkzeugMarkierung(selection, location.pathname, to)
+    return (
+      <Link
+        key={to}
+        to={to}
+        onClick={onMobileClose}
+        aria-current={mark === 'primaer' ? 'page' : undefined}
+        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+          mark === 'primaer'
+            ? 'bg-sidebar-active text-white'
+            : mark === 'sekundaer'
+              ? 'bg-sidebar-hover text-sidebar-text'
+              : 'text-sidebar-text hover:bg-sidebar-hover'
+        }`}
+      >
+        <Icon size={16} />
+        {label}
+      </Link>
+    )
+  }
+
   return (
     <>
       {/* Mobile-Backdrop — schließt die Sidebar bei Tap außerhalb (nur < md, nur wenn offen) */}
@@ -253,10 +301,11 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`flex flex-col w-64 shrink-0 bg-sidebar-bg text-sidebar-text h-full
-          fixed inset-y-0 left-0 z-40 transition-transform duration-300 ease-out
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}
-          md:static md:z-auto md:translate-x-0`}
+        aria-label="Hauptmenü"
+        className={`ez-nav flex flex-col w-64 shrink-0 bg-sidebar-bg text-sidebar-text h-full
+          fixed inset-y-0 left-0 z-40 transition-[transform,visibility] duration-300 ease-out
+          ${mobileOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'}
+          md:static md:z-auto md:translate-x-0 md:visible`}
       >
 
       {/* Logo */}
@@ -269,6 +318,7 @@ export default function Sidebar({
         </Link>
         {/* Schließen-Button — nur auf Mobile/Tablet sichtbar */}
         <button
+          ref={schliessenRef}
           onClick={onMobileClose}
           aria-label="Menü schließen"
           className="md:hidden p-1.5 -mr-1.5 rounded-lg text-sidebar-muted hover:text-sidebar-text hover:bg-sidebar-hover transition-colors"
@@ -277,29 +327,14 @@ export default function Sidebar({
         </button>
       </div>
 
-      {/* EIN Scrollbereich fuer die gesamte Navigation: "Neuer Chat",
-          Werkzeuge und History. Vorher scrollte nur die History in einem
-          eigenen kleinen Fenster — bei wenig Hoehe (oder 125 % Zoom) zerfiel
-          die Sidebar dadurch sichtbar in zwei Welten. Logo oben und
-          Konto-Bereich unten bleiben fest. */}
+      {/* EIN Scrollbereich fuer die gesamte Navigation: Werkzeuge, Chat im
+          Chat-Kontext, gespeicherte Checks und Suchen. Logo oben sowie Preise
+          und Konto unten bleiben fest. */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin pb-3">
 
-      {/* Neuer Chat */}
-      <div className="px-3 pt-3">
-        <button
-          onClick={handleNewChat}
-          className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-sidebar-text hover:bg-sidebar-hover transition-colors"
-        >
-          <Plus size={16} />
-          Neuer Chat
-        </button>
-      </div>
-
-      {/* Hauptnavigation */}
-      <nav className="px-3 pt-4 space-y-0.5">
-        <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider">Werkzeuge</p>
+      <nav aria-label="Werkzeuge" className="px-3 pt-4 space-y-0.5">
+        <p className="px-3 pb-1 text-xs font-medium text-sidebar-text/70 uppercase tracking-wider">Werkzeuge</p>
         {[
-          { to: '/chat',          Icon: MessageSquare, label: 'KI-Chat' },
           { to: '/kaufcheck',     Icon: ShoppingCart,  label: 'KaufCheck' },
           { to: '/verkaufscheck', Icon: TrendingUp,    label: 'VerkaufsCheck' },
           { to: '/autofinder',    Icon: Car,           label: 'AutoFinder' },
@@ -307,84 +342,26 @@ export default function Sidebar({
           // Dealer-Bereich nur bei effektiver Berechtigung (MAX-Tarif ODER manueller
           // Override) — dealer_access wird serverseitig abgeleitet.
           ...(user?.dealer_access ? [{ to: '/dealer', Icon: Store, label: 'Dealer' }] : []),
-          // Ersatzteile: technisch im Repo geparkt, aber NICHT im Consumer-UI
-          // freigegeben — kein Sidebar-Eintrag, keine sichtbare Navigation.
-          // E-Books sind ein Marketing-/Commerce-Produkt und gehoeren auf die
-          // oeffentliche Seite getenfal.de, nicht in die App-Navigation.
-          { to: '/pricing',       Icon: CreditCard,    label: 'Preise' },
-        ].map(({ to, Icon, label }) => {
-          // Primaer orange ist ein Werkzeug NUR, wenn kein gespeicherter Eintrag
-          // geoeffnet ist. Sonst traegt der konkrete History-Eintrag die
-          // Markierung und das Werkzeug zeigt hoechstens dezent, wo man sich
-          // befindet (keine zwei widerspruechlichen Aktiv-Zustaende).
-          const mark = werkzeugMarkierung(selection, location.pathname, to)
-          return (
-            <Link
-              key={to}
-              to={to}
-              onClick={onMobileClose}
-              aria-current={mark === 'primaer' ? 'page' : undefined}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
-                mark === 'primaer'
-                  ? 'bg-sidebar-active text-white'
-                  : mark === 'sekundaer'
-                    ? 'bg-sidebar-hover text-sidebar-text'
-                    : 'text-sidebar-text hover:bg-sidebar-hover'
-              }`}
-            >
-              <Icon size={16} />
-              {label}
-            </Link>
-          )
-        })}
+          // Ersatzteile und Entdecken: nicht Teil der aktiven Navigation.
+          // E-Books gehoeren auf die oeffentliche Seite getenfal.de.
+        ].map(renderNavLink)}
       </nav>
 
-      {/* History-Gruppen — im SELBEN Scrollbereich wie die Werkzeuge. */}
-          {afSuchen.length > 0 && (
-            <div className="px-3 pt-5">
-              <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider flex items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5"><Car size={11} /> AutoFinder</span>
-                <button
-                  onClick={() => setLoeschZiel({ art: 'af-alle' })}
-                  title="Suchverlauf löschen"
-                  aria-label="AutoFinder-Suchverlauf löschen"
-                  className="text-sidebar-muted hover:text-red-400 transition-colors"
-                >
-                  <Trash2 size={11} />
-                </button>
-              </p>
-              <div className="space-y-0.5 mt-1">
-                {afSuchen.slice(0, HISTORY_SIDEBAR_MAX).map((s) => {
-                  const aktiv = istSucheAktiv(selection, s.id)
-                  const zeit = formatHistorieZeit(s.ts)
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => openSuche(s)}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center gap-2 ${
-                        aktiv
-                          ? 'bg-sidebar-active text-white'
-                          : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text'
-                      }`}
-                    >
-                      <Car size={12} className={`shrink-0 ${aktiv ? 'text-white' : 'text-orange-400'}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{s.label}</span>
-                        {zeit && (
-                          <span className={`block truncate text-[10px] mt-0.5 ${aktiv ? 'text-white/70' : 'text-sidebar-muted'}`}>
-                            {zeit}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+      <div className="mx-3 mt-3 border-t border-sidebar-border pt-3 space-y-0.5">
+        {renderNavLink({ to: '/chat', Icon: MessageSquare, label: 'KI-Chat' })}
+
+        {imChat && (
+          <div className="ml-3 border-l border-sidebar-border pl-2">
+            <button
+              onClick={handleNewChat}
+              className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-sidebar-text hover:bg-sidebar-hover transition-colors"
+            >
+              <Plus size={16} />
+              Neuer Chat
+            </button>
           {renderLadeHinweis('Der Chat-Verlauf', konvLadeFehler, konvLaedt, onKonvNeuLaden)}
           {conversations.length > 0 && (
-            <div className="px-3 pt-5">
+            <div className="pt-2">
               <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider flex items-center gap-1.5">
                 <Clock size={11} /> Verlauf
               </p>
@@ -435,7 +412,7 @@ export default function Sidebar({
                         </button>
 
                         {/* Action-Buttons — erscheinen beim Hover */}
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/conv:flex gap-0.5">
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden group-hover/conv:flex group-focus-within/conv:flex gap-0.5">
                           <button
                             onClick={(e) => { e.stopPropagation(); startRename(conv) }}
                             title="Umbenennen"
@@ -464,10 +441,86 @@ export default function Sidebar({
               </div>
             </div>
           )}
+          </div>
+        )}
+      </div>
 
-          {renderLadeHinweis('Die Check-Historie', checksLadeFehler, checksLaedt, onChecksNeuLaden)}
-          {renderCheckSection('KaufCheck', ShoppingCart, 'text-blue-400', kaufChecks, 'kauf')}
-          {renderCheckSection('VerkaufsCheck', TrendingUp, 'text-green-400', verkaufChecks, 'verkauf')}
+      {(user || checks.length > 0 || checksLadeFehler) && (
+        <div className="mx-3 mt-3 border-t border-sidebar-border pt-3">
+          <button
+            type="button"
+            onClick={() => setChecksOffen((o) => !o)}
+            aria-expanded={checksOffen}
+            aria-controls="nav-gespeicherte-checks"
+            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-sidebar-text hover:bg-sidebar-hover transition-colors"
+          >
+            <ClipboardList size={16} />
+            <span className="flex-1 text-left">Gespeicherte Checks</span>
+            {kaufChecks.length + verkaufChecks.length > 0 && (
+              <ChevronDown size={14} className={`shrink-0 text-sidebar-muted transition-transform ${checksOffen ? '' : '-rotate-90'}`} />
+            )}
+          </button>
+          {checksOffen && (
+            <div id="nav-gespeicherte-checks">
+              {renderLadeHinweis('Die Check-Historie', checksLadeFehler, checksLaedt, onChecksNeuLaden)}
+              {kaufChecks.length + verkaufChecks.length === 0 && !checksLadeFehler && (
+                <p className="px-3 py-1 text-xs text-sidebar-text/70">
+                  {checksLaedt ? 'Lädt…' : 'Noch keine gespeicherten Checks.'}
+                </p>
+              )}
+              {renderCheckSection('KaufCheck', ShoppingCart, 'text-blue-400', kaufChecks, 'kauf')}
+              {renderCheckSection('VerkaufsCheck', TrendingUp, 'text-green-400', verkaufChecks, 'verkauf')}
+            </div>
+          )}
+        </div>
+      )}
+
+          {afSuchen.length > 0 && (
+            <div className="px-3 pt-5">
+              <p className="px-3 pb-1 text-xs font-medium text-sidebar-muted uppercase tracking-wider flex items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5"><Car size={11} /> AutoFinder-Suchen</span>
+                <button
+                  onClick={() => setLoeschZiel({ art: 'af-alle' })}
+                  title="Suchverlauf löschen"
+                  aria-label="AutoFinder-Suchverlauf löschen"
+                  className="text-sidebar-muted hover:text-red-400 transition-colors"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </p>
+              <div className="space-y-0.5 mt-1">
+                {afSuchen.slice(0, HISTORY_SIDEBAR_MAX).map((s) => {
+                  const aktiv = istSucheAktiv(selection, s.id)
+                  const zeit = formatHistorieZeit(s.ts)
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => openSuche(s)}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center gap-2 ${
+                        aktiv
+                          ? 'bg-sidebar-active text-white'
+                          : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text'
+                      }`}
+                    >
+                      <Car size={12} className={`shrink-0 ${aktiv ? 'text-white' : 'text-orange-400'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{s.label}</span>
+                        {zeit && (
+                          <span className={`block truncate text-[10px] mt-0.5 ${aktiv ? 'text-white/70' : 'text-sidebar-muted'}`}>
+                            {zeit}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+      </div>
+
+      <div className="px-3 py-1 border-t border-sidebar-border">
+        {renderNavLink({ to: '/pricing', Icon: CreditCard, label: 'Preise' })}
       </div>
 
       {/* User-Footer */}
