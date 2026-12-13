@@ -621,8 +621,12 @@ function PrueflisteCard({
   onExport: () => void
 }) {
   const spezifisch = liste.fahrzeugspezifisch ?? []
-  const basis = liste.basis ?? []
-  if (spezifisch.length === 0 && basis.length === 0) return null
+  // KCR-08: Fahrzeugbezogene Punkte, die das Sechserlimit verdrängt (Rückrufe, Inseratangaben, Problemfragen),
+  // liefert das Backend unverändert in `basis`, aber mit eigener Kategorie. Sie gehören sichtbar zum Fahrzeug,
+  // nicht in die eingeklappten allgemeinen Prüfpunkte.
+  const weitere = (liste.basis ?? []).filter((a) => a.kategorie && a.kategorie !== 'basis')
+  const basis = (liste.basis ?? []).filter((a) => !a.kategorie || a.kategorie === 'basis')
+  if (spezifisch.length === 0 && weitere.length === 0 && basis.length === 0) return null
 
   return (
     <section
@@ -648,7 +652,7 @@ function PrueflisteCard({
       </div>
 
       {spezifisch.length > 0 && (
-        <div className={basis.length > 0 ? 'mb-4' : ''}>
+        <div className={basis.length > 0 || weitere.length > 0 ? 'mb-4' : ''}>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-600 mb-0.5">
             Bei diesem Fahrzeug wichtig
           </p>
@@ -666,7 +670,26 @@ function PrueflisteCard({
         </div>
       )}
 
-      {spezifisch.length === 0 && (
+      {weitere.length > 0 && (
+        <div className={basis.length > 0 ? 'mb-4' : ''}>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-600 mb-0.5">
+            Weitere Punkte zu diesem Fahrzeug
+          </p>
+          <ul className="divide-y divide-gray-100">
+            {weitere.map((a) => (
+              <PruefpunktItem
+                key={a.id}
+                aktion={a}
+                insights={insights}
+                checked={checked.has(`${liste.bereich}:${a.id}`)}
+                onToggle={() => onToggle(liste.bereich, a.id)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {spezifisch.length === 0 && weitere.length === 0 && (
         <p className="mb-2 text-xs text-gray-600">Keine eigenen Punkte zu diesem Fahrzeug.</p>
       )}
 

@@ -304,6 +304,8 @@ export interface Kaufaktion {
   schweregrad?: string | null
   kostenhinweis?: string | null
   rang: number
+  // UI-03: Titel/Text beruhen auf einer ausdrücklichen Inseratangabe (auch an einem Datenbank-Wartungspunkt).
+  inseratangabe?: boolean
 }
 
 // EINE der vier Checklisten — fahrzeugspezifische Punkte ZUERST, dann der

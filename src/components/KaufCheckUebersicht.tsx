@@ -20,6 +20,8 @@ const PRIORITAET = {
 
 const GRUNDLAGE_ICON: Record<Grundlage, typeof FileText> = {
   inserat: FileText,
+  inserat_datenbank: FileText,
+  inserat_web: FileText,
   kba: ShieldQuestion,
   datenbank: Database,
   web: Globe,
@@ -167,7 +169,9 @@ export function PruefSpruenge({ kaufaktionen }: { kaufaktionen?: Kaufaktionen })
   return (
     <nav aria-label="Zu den Prüflisten" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {ziele.map(({ bereich, label, Icon }) => {
-        const eigene = kaufaktionen[bereich].fahrzeugspezifisch?.length ?? 0
+        // KCR-08: verdrängte fahrzeugbezogene Punkte (in `basis`, eigene Kategorie) zählen mit.
+        const eigene = (kaufaktionen[bereich].fahrzeugspezifisch?.length ?? 0)
+          + (kaufaktionen[bereich].basis ?? []).filter((a) => a.kategorie && a.kategorie !== 'basis').length
         return (
           <button
             key={bereich}

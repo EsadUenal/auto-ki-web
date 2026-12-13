@@ -884,3 +884,35 @@ test('N21: ältere Antwort ohne Kurzform -- bisherige Darstellung, kein erfunden
   // Ein Zeit-Chip entsteht nur aus einem vorhandenen zeit_status, nie aus status/Alter.
   assert.match(d, /w\.zeit_status \? \(ZEIT_CHIP\[w\.zeit_status\] \?\? null\) : null/)
 })
+
+test('UI-03: Herkunft der Webpunkte ("web_technik") und Inseratangabe am Datenbankpunkt', async () => {
+  const { offenePunkte } = await import('./kaufcheckOffenePunkte.ts')
+  const aktion = (id: string, kategorie: string, evidence: string[], extra: Record<string, unknown> = {}) => ({
+    id, bereich: 'verkaeuferfragen', typ: 'fahrzeugspezifisch', titel: id, aktion: 'x', prioritaet: 'hoch',
+    evidence_ids: evidence, kategorie, rang: 500, ...extra,
+  })
+  const liste = (fahrzeugspezifisch: unknown[]) => ({ bereich: 'verkaeuferfragen', export_title: 'F', fahrzeugspezifisch, basis: [] })
+  const leer = { bereich: 'x', export_title: 'x', fahrzeugspezifisch: [], basis: [] }
+  const ka = (a: unknown[]) => ({ verkaeuferfragen: liste(a), dokumente: leer, besichtigung: leer, probefahrt: leer }) as never
+  const insights = [
+    { id: 'web-rueckruf-1', kategorie: 'web_rueckruf', quellen_typen: ['web_technik'] },
+    { id: 'wartung-1', kategorie: 'wartung', quellen_typen: ['datenbank'] },
+    { id: 'wartung-2', kategorie: 'wartung', quellen_typen: ['datenbank'] },
+  ] as never
+  const p = offenePunkte(ka([
+    aktion('frage-rueckruf-web-x-1', 'web_rueckruf', ['web-rueckruf-1']),
+    aktion('frage-wartung-zahnriemen', 'wartung', ['wartung-1'], { inseratangabe: true, rang: 400 }),
+    aktion('frage-wartung-oel', 'wartung', ['wartung-2'], { rang: 300 }),
+  ]), insights)
+  assert.equal(p[0].grundlage, 'web')                       // vorher: 'unklar' (Herkunft nicht angegeben)
+  assert.equal(p[1].grundlage, 'inserat_datenbank')         // vorher: 'datenbank'
+  assert.equal(p[2].grundlage, 'datenbank')                 // ohne Inseratangabe unverändert
+})
+
+test('KCR-08: verdrängte Fahrzeugpunkte stehen sichtbar beim Fahrzeug, nicht in den allgemeinen Prüfpunkten', () => {
+  const d = ohneKommentare(details)
+  assert.match(d, /Weitere Punkte zu diesem Fahrzeug/)
+  assert.match(d, /filter\(\(a\) => a\.kategorie && a\.kategorie !== 'basis'\)/)
+  // Allgemeine Prüfpunkte enthalten nur echte Katalogpunkte.
+  assert.match(d, /filter\(\(a\) => !a\.kategorie \|\| a\.kategorie === 'basis'\)/)
+})

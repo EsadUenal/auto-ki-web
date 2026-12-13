@@ -7,10 +7,13 @@ import type { Insight, Kaufaktion, Kaufaktionen } from '../types.ts'
  * Eintrags. Zusammengefasst wird nur, was nachweislich denselben Beleg (evidence_ids)
  * oder dasselbe Thema (Aktions-ID ohne Listenpräfix) hat.
  */
-export type Grundlage = 'inserat' | 'kba' | 'datenbank' | 'web' | 'datenbank_web' | 'unklar'
+export type Grundlage =
+  'inserat' | 'inserat_datenbank' | 'inserat_web' | 'kba' | 'datenbank' | 'web' | 'datenbank_web' | 'unklar'
 
 export const GRUNDLAGE_LABEL: Record<Grundlage, string> = {
   inserat: 'Inseratangaben',
+  inserat_datenbank: 'Inseratangabe und Datenbankabgleich',
+  inserat_web: 'Inseratangabe und Webquellen',
   kba: 'KBA-Abgleich',
   datenbank: 'Datenbankabgleich',
   web: 'Webquellen',
@@ -35,8 +38,13 @@ function grundlageVon(aktion: Kaufaktion, insights: Insight[]): Grundlage {
   if (aktion.kategorie === 'inserat') return 'inserat'
   if (aktion.kategorie === 'rueckruf') return 'kba'
   const typen = new Set(insights.flatMap((i) => i.quellen_typen ?? []))
-  const web = typen.has('web')
+  // UI-03: Belege der technischen Webrecherche tragen "web_technik", nicht "web"; eine Web-Aktion
+  // (kategorie "web_…") ist auch ohne mitgelieferten Beleg ein Webpunkt.
+  const web = [...typen].some((t) => t === 'web' || t.startsWith('web_'))
+    || (aktion.kategorie ?? '').startsWith('web_')
   const db = typen.has('datenbank') || typen.has('motorvarianten')
+  // UI-03: Titel/Text beruhen auf einer Inseratangabe, der Punkt hängt aber an einem Datenbank-/Webbeleg.
+  if (aktion.inseratangabe) return db ? 'inserat_datenbank' : web ? 'inserat_web' : 'inserat'
   if (web && db) return 'datenbank_web'
   if (web) return 'web'
   if (db) return 'datenbank'
