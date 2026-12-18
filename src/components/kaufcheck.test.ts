@@ -916,3 +916,17 @@ test('KCR-08: verdrängte Fahrzeugpunkte stehen sichtbar beim Fahrzeug, nicht in
   // Allgemeine Prüfpunkte enthalten nur echte Katalogpunkte.
   assert.match(d, /filter\(\(a\) => !a\.kategorie \|\| a\.kategorie === 'basis'\)/)
 })
+
+test('KCR-20: Tageslimit-Fehler zeigt den Servertext statt „viele Anfragen … erneut versuchen“', async () => {
+  const { checkFehlertext } = await import('../api/fehlertext.ts')
+  const allgemein = 'Gerade sind viele Anfragen unterwegs. Bitte warte kurz und versuche es erneut.'
+  const tageslimit = { fehler: { code: 'zu_viele_versuche',
+    nachricht: 'Du hast heute sehr viele Analysen gestartet. Bitte versuche es morgen wieder.' } }
+  assert.equal(checkFehlertext(tageslimit, allgemein), tageslimit.fehler.nachricht)
+  // andere Fehler (unbekannter Code, kein JSON, leerer Text) behalten den allgemeinen Text
+  assert.equal(checkFehlertext({ fehler: { code: 'intern', nachricht: 'Traceback …' } }, allgemein), allgemein)
+  assert.equal(checkFehlertext(null, allgemein), allgemein)
+  assert.equal(checkFehlertext({ fehler: { code: 'zu_viele_versuche', nachricht: '  ' } }, allgemein), allgemein)
+  const c = readFileSync(new URL('../api/client.ts', import.meta.url), 'utf8')
+  assert.match(c, /checkFehlertext\(data, consumerServiceError\('Der KaufCheck', response\.status\)\)/)
+})

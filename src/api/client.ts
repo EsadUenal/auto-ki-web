@@ -1,4 +1,5 @@
 import { deuteStreamEreignis } from './streamEreignis'
+import { checkFehlertext } from './fehlertext'
 import {
   ladeEinzel, ladeListe, speichere,
   type EinzelErgebnis, type ListenErgebnis,
@@ -1140,7 +1141,8 @@ export async function runKaufCheck(
   if (response.status === 402) throw new PaymentRequiredError()
   if (laufId && istAusgangUnklar(response.status)) throw new LaufUnklarError(laufId)
   if (!response.ok) {
-    throw new Error(consumerServiceError('Der KaufCheck', response.status))
+    const data = await response.json().catch(() => null)
+    throw new Error(checkFehlertext(data, consumerServiceError('Der KaufCheck', response.status)))
   }
 
   try {
