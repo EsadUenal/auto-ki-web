@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ShoppingCart, ImagePlus, X, Loader2, CheckCircle, MinusCircle, XCircle, AlertTriangle, Wrench, History, ChevronDown, Store, ArrowRight, Info } from 'lucide-react'
+import { ShoppingCart, Loader2, CheckCircle, MinusCircle, XCircle, AlertTriangle, Wrench, History, ChevronDown, Store, ArrowRight, Info } from 'lucide-react'
 import { runKaufCheck, apiSaveCheck, apiDealerFromCheck, apiGetCheck, PaymentRequiredError } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import PurchaseGate, { PaymentReturnHinweis, usePaymentReturn } from './PurchaseGate'
@@ -52,7 +52,6 @@ interface KaufCheckViewProps {
 
 export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }: KaufCheckViewProps) {
   const [form, setForm] = useState<KaufCheckForm>(EMPTY)
-  const [screenshot, setScreenshot] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<KaufCheckResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -194,7 +193,7 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
     const laufId = neueLaufId()
     setRunId((n) => n + 1)        // frischen Chat-Kontext erzwingen
     try {
-      const res = await runKaufCheck(form, screenshot, retry, laufId)
+      const res = await runKaufCheck(form, retry, laufId)
       setResult(res)
       setTimeout(
         () => document.getElementById('kauf-result')?.scrollIntoView({ behavior: 'smooth' }),
@@ -451,34 +450,6 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
               </div>
             )}
           </div>
-
-          {!savedCheck && (
-            <div className="bg-white border border-[#e6e1da] rounded-2xl p-6 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
-              <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#a49c92] mb-4">Inserat-Screenshot (optional)</p>
-              {screenshot ? (
-                <div className="relative inline-block">
-                  <img src={screenshot} className="max-h-40 rounded-xl border border-gray-200" alt="Screenshot" />
-                  <button type="button" onClick={() => setScreenshot(null)}
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-gray-800 rounded-full flex items-center justify-center">
-                    <X size={13} className="text-white" />
-                  </button>
-                </div>
-              ) : (
-                <label className="flex flex-col items-center gap-2 border-2 border-dashed border-gray-200 rounded-xl p-8 cursor-pointer hover:border-gray-300 transition-colors">
-                  <ImagePlus size={24} className="text-gray-400" />
-                  <span className="text-sm text-gray-500">Screenshot hochladen</span>
-                  <input type="file" accept="image/*" className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (!f) return
-                      const r = new FileReader()
-                      r.onload = () => setScreenshot(r.result as string)
-                      r.readAsDataURL(f)
-                    }} />
-                </label>
-              )}
-            </div>
-          )}
 
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">{error}</div>
@@ -848,13 +819,15 @@ function Field({
   required?: boolean
   children: React.ReactNode
 }) {
+  // Das Label umschließt das Eingabefeld: Screenreader nennen den Feldnamen statt des
+  // Platzhalters, ein Klick auf den Namen setzt den Fokus, Browser-Autofill erkennt das Feld.
   return (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+    <label className="block">
+      <span className="block text-xs font-medium text-gray-600 mb-1.5">
         {label}
         {required && <span className="text-red-400 ml-0.5">*</span>}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   )
 }

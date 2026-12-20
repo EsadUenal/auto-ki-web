@@ -374,7 +374,7 @@ test('O/BUG1: KaufCheckView übernimmt Prefill additiv + löscht erst NACH Über
   // erst LESEN, dann clearen (nicht in der Lesefunktion)
   assert.match(kc, /const pf = readKaufCheckPrefill\(\)[\s\S]{0,120}clearKaufCheckPrefill\(\)/)
   // KaufCheck-Kernlogik unverändert
-  assert.match(kc, /runKaufCheck\(form, screenshot, retry\)/)
+  assert.match(kc, /runKaufCheck\(form, retry, laufId\)/)
   assert.doesNotMatch(kc, /consumeKaufCheckPrefill/)
 })
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { TrendingUp, ImagePlus, X, Loader2, Clock, History, ChevronDown } from 'lucide-react'
+import { TrendingUp, Loader2, Clock, History, ChevronDown } from 'lucide-react'
 import { runVerkaufsCheck, apiSaveCheck, apiGetCheck, PaymentRequiredError } from '../api/client'
 import SourceBadge from './SourceBadge'
 import AnalyseFrageChat from './AnalyseFrageChat'
@@ -80,7 +80,6 @@ interface VerkaufsCheckViewProps {
 
 export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSaved }: VerkaufsCheckViewProps) {
   const [form, setForm] = useState<VerkaufsCheckForm>(EMPTY)
-  const [images, setImages] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<VerkaufsCheckResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -129,15 +128,6 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
     setForm((f) => ({ ...f, [key]: value }))
   }
 
-  function addImages(e: React.ChangeEvent<HTMLInputElement>) {
-    Array.from(e.target.files ?? []).forEach((file) => {
-      const reader = new FileReader()
-      reader.onload = () => setImages((prev) => [...prev, reader.result as string])
-      reader.readAsDataURL(file)
-    })
-    e.target.value = ''
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     await runCheck()
@@ -180,7 +170,7 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
     const laufId = neueLaufId()
     setRunId((n) => n + 1)        // frischen Chat-Kontext erzwingen
     try {
-      const res = await runVerkaufsCheck(form, images, retry, laufId)
+      const res = await runVerkaufsCheck(form, retry, laufId)
       setResult(res)
       setTimeout(
         () => document.getElementById('verk-result')?.scrollIntoView({ behavior: 'smooth' }),
@@ -337,7 +327,7 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
                 onChange={(e) => set('ausstattung', e.target.value)}
                 placeholder="z. B. Navi, Sport-Sitze, Keyless (kommagetrennt)" />
             </Field>
-            <Field label="Dein Verkaufsziel">
+            <Field label="Dein Verkaufsziel" gruppe>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {ZIEL_OPTIONS.map((opt) => (
                   <button key={opt.value} type="button"
@@ -356,7 +346,7 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
                 ))}
               </div>
             </Field>
-            <Field label="Fahrzeugzustand" required>
+            <Field label="Fahrzeugzustand" required gruppe>
               <div className="grid grid-cols-2 gap-2">
                 {ZUSTAND_OPTIONS.map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set('zustand', opt.value)}
@@ -568,29 +558,6 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
               </div>
             )}
           </div>
-
-          {!savedCheck && (
-            <div className="bg-white border border-[#e6e1da] rounded-2xl p-6 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
-              <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#a49c92] mb-1">Fotos (optional)</p>
-              <p className="text-xs text-gray-500 mb-4">Fotos helfen bei der Zustandsbewertung.</p>
-              <div className="flex flex-wrap gap-2">
-                {images.map((img, i) => (
-                  <div key={i} className="relative">
-                    <img src={img} className="w-20 h-20 object-cover rounded-xl border border-gray-200" alt={`Foto ${i + 1}`} />
-                    <button type="button" onClick={() => setImages(images.filter((_, j) => j !== i))}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-800 rounded-full flex items-center justify-center">
-                      <X size={11} className="text-white" />
-                    </button>
-                  </div>
-                ))}
-                <label className="w-20 h-20 flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-gray-300 transition-colors">
-                  <ImagePlus size={18} className="text-gray-400" />
-                  <span className="text-xs text-gray-400 mt-1">Foto</span>
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={addImages} />
-                </label>
-              </div>
-            </div>
-          )}
 
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">{error}</div>
@@ -853,13 +820,17 @@ function PriceCard({
 const inputCls =
   'w-full text-sm bg-white border border-[#e6e1da] rounded-xl px-3 py-2.5 outline-none focus:border-green-400 focus:ring-2 focus:ring-green-200/70 transition-colors placeholder-gray-400'
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 mb-1.5">
-        {label}{required && <span className="text-red-400 ml-0.5">*</span>}
-      </label>
-      {children}
-    </div>
+/** Ein Eingabefeld mit Namen. Das Label umschließt das Feld (Screenreader, Fokus, Autofill).
+ *  `gruppe`: für Auswahl-Kacheln aus mehreren Buttons — ein Label darf nur EIN Feld
+ *  umschließen, sonst löste ein Klick auf den Namen den ersten Button aus. */
+function Field({ label, required, gruppe, children }: {
+  label: string; required?: boolean; gruppe?: boolean; children: React.ReactNode
+}) {
+  const name = (
+    <span className="block text-xs font-medium text-gray-600 mb-1.5">
+      {label}{required && <span className="text-red-400 ml-0.5">*</span>}
+    </span>
   )
+  if (gruppe) return <div role="group" aria-label={label}>{name}{children}</div>
+  return <label className="block">{name}{children}</label>
 }

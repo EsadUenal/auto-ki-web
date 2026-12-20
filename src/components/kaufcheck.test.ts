@@ -930,3 +930,25 @@ test('KCR-20: Tageslimit-Fehler zeigt den Servertext statt „viele Anfragen …
   const c = readFileSync(new URL('../api/client.ts', import.meta.url), 'utf8')
   assert.match(c, /checkFehlertext\(data, consumerServiceError\('Der KaufCheck', response\.status\)\)/)
 })
+
+test('UI-1220: kein wirkungsloser Bild-Upload — Kauf-/VerkaufsCheck senden kein bild_base64, das niemand auswertet', () => {
+  const client = readFileSync(new URL('../api/client.ts', import.meta.url), 'utf8')
+  for (const name of ['runKaufCheck', 'runVerkaufsCheck']) {
+    const start = client.indexOf(`export async function ${name}(`)
+    const body = client.slice(start, client.indexOf('\nexport ', start + 10))
+    assert.doesNotMatch(body, /bild_base64/, `${name} schickt kein ungenutztes Bild mehr`)
+  }
+  assert.doesNotMatch(view, /Screenshot hochladen/)
+  assert.doesNotMatch(verkauf, /Fotos helfen bei der Zustandsbewertung/)
+})
+
+test('UI-1220: Feldnamen sind mit dem Eingabefeld verbunden (Label umschließt das Feld), Kachelgruppen nicht', () => {
+  for (const q of [view, verkauf]) {
+    const field = q.slice(q.indexOf('function Field('))
+    assert.match(field, /<label className="block">/)
+    assert.doesNotMatch(field.slice(0, 900), /<div>\s*<label/)
+  }
+  assert.match(verkauf, /<Field label="Dein Verkaufsziel" gruppe>/)
+  assert.match(verkauf, /<Field label="Fahrzeugzustand" required gruppe>/)
+  assert.match(verkauf, /role="group" aria-label=\{label\}/)
+})

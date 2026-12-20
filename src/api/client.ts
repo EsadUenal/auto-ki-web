@@ -1084,7 +1084,6 @@ export async function apiKraftstoffReferenz(): Promise<ApiKraftstoffReferenz[]> 
 // ---- Kauf-Check ----
 export async function runKaufCheck(
   form: KaufCheckForm,
-  screenshot: string | null,
   retry = false,
   laufId?: string,
 ): Promise<KaufCheckResult> {
@@ -1115,7 +1114,6 @@ export async function runKaufCheck(
     // zweite Übertragung derselben Aussage wäre nur eine Fehlerquelle. Das
     // Backend akzeptiert es weiterhin für ältere Clients.
     servicehistorie: form.servicehistorie || undefined,
-    bild_base64: screenshot ?? undefined,
     // HIST-2A: Kennung vor dem Lauf + Anzeigeform -> der Server speichert den Check selbst.
     lauf_id: laufId,
     formular: laufId ? form : undefined,
@@ -1212,13 +1210,11 @@ function verkaufsBody(form: VerkaufsCheckForm): Record<string, unknown> {
 
 export async function runVerkaufsCheck(
   form: VerkaufsCheckForm,
-  images: string[],
   retry = false,
   laufId?: string,
 ): Promise<VerkaufsCheckResult> {
   const body = {
     ...verkaufsBody(form),
-    bild_base64: images[0] ?? undefined,  // Backend nimmt aktuell ein Bild
     // HIST-2A: siehe runKaufCheck.
     lauf_id: laufId,
     formular: laufId ? form : undefined,

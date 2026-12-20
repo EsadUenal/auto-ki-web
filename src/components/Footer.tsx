@@ -17,17 +17,19 @@ function Dot() {
 export default function Footer() {
   return (
     <footer className="shrink-0 border-t border-[#ece7e0] bg-[#fbf9f6]/70 backdrop-blur-sm">
-      <div className="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-400">
+      {/* Mobil eine Zeile: engere Abstände, Versionsnummer erst ab sm. Die Leiste steht
+          dauerhaft unter dem Inhalt; zwei Zeilen kosteten auf dem Handy spürbar Platz. */}
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-1 text-[11px] sm:text-xs text-gray-400">
         {LEGAL_LINKS.map((l, i) => (
-          <span key={l.to} className="flex items-center gap-3">
+          <span key={l.to} className="flex items-center gap-2 sm:gap-3">
             {i > 0 && <Dot />}
             <Link to={l.to} className="hover:text-orange-600 transition-colors">{l.label}</Link>
           </span>
         ))}
         <Dot />
         <a href="mailto:kontakt.autotaskai@gmail.com" className="hover:text-orange-600 transition-colors">Support</a>
-        <Dot />
-        <span className="text-gray-300">v0.1.0</span>
+        <span className="hidden sm:inline"><Dot /></span>
+        <span className="hidden sm:inline text-gray-300">v0.1.0</span>
       </div>
     </footer>
   )
