@@ -231,7 +231,7 @@ export default function SchnellErfassung({ ziel, felder, akzent = 'blue', sprach
           <Check size={15} className={`mt-0.5 shrink-0 ${a.text}`} />
           <span className="flex-1">
             {uebernommen.length
-              ? <>Übernommen: {uebernommen.join(', ')}. Bitte prüfe die Werte im Formular, bevor du startest.</>
+              ? <>Übernommen: {uebernommen.join(', ')}. Bitte prüfe die Werte im Formular, bevor du fortfährst.</>
               : <>Es wurde nichts übernommen.</>}
           </span>
           <button type="button" aria-label="Hinweis schließen" onClick={() => setUebernommen(null)} className="text-gray-400 hover:text-gray-700"><X size={14} /></button>
