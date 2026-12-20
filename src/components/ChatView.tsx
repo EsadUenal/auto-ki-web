@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, Square, Pencil } from 'lucide-react'
+import { Send, Square, Pencil, ImagePlus, Mic, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { streamChat } from '../api/client'
 import { baueVerlauf } from './chatVerlauf'
+import { useSpracheingabe } from './eingabe/useSpracheingabe'
+import { ladeUndVerkleinereBild } from './eingabe/bildLaden'
+import { textAnhaengen } from './eingabe/eingabeLogik'
 import SourceBadge from './SourceBadge'
 import AntwortHinweis from './AntwortHinweis'
 import HistorieHinweis from './HistorieHinweis'
@@ -35,6 +38,14 @@ export default function ChatView({
   ladeFehler = null, onLadenWiederholen, speicherFehler = null, onSpeicherHinweisSchliessen,
 }: ChatViewProps) {
   const [input, setInput] = useState('')
+  // Bild zur NÄCHSTEN Frage (verkleinerte Data-URL). Gilt nur für diese eine Frage.
+  const [bild, setBild] = useState<string | null>(null)
+  const [eingabeFehler, setEingabeFehler] = useState('')
+  // Diktat: erkannter Text wird an die Eingabe angehängt und bleibt vor dem Senden bearbeitbar.
+  const sprache = useSpracheingabe((t) => {
+    setInput((alt) => textAnhaengen(alt, t))
+    requestAnimationFrame(autoResize)
+  })
   const [isStreaming, setIsStreaming] = useState(false)
   const [statusText, setStatusText] = useState('')
 
@@ -117,7 +128,7 @@ export default function ChatView({
     el.style.height = Math.min(el.scrollHeight, 160) + 'px'
   }
 
-  async function handleSendWithHistory(text: string, priorMessages: Message[]) {
+  async function handleSendWithHistory(text: string, priorMessages: Message[], bildDaten?: string) {
     if (!text.trim() || isStreaming) return
 
     // Konversation, für die dieser Stream gestartet wird — festhalten, damit ein
@@ -126,7 +137,7 @@ export default function ChatView({
     const car = conversation.carContext
     const verlauf = baueVerlauf(priorMessages, car)
 
-    const userMsg: Message      = { id: crypto.randomUUID(), role: 'user',      content: text }
+    const userMsg: Message      = { id: crypto.randomUUID(), role: 'user',      content: text, ...(bildDaten ? { bild: bildDaten } : {}) }
     const assistantMsg: Message = { id: crypto.randomUUID(), role: 'assistant', content: '', streaming: true }
     const baseMessages = [...priorMessages, userMsg, assistantMsg]
 
@@ -197,15 +208,30 @@ export default function ChatView({
           })
         )
       },
-    }, ctrl.signal, car?.titel)
+    }, ctrl.signal, car?.titel, bildDaten)
   }
 
   async function handleSend(overrideText?: string) {
-    const text = (overrideText ?? input).trim()
+    const mitBild = overrideText === undefined ? bild : null
+    const text = (overrideText ?? input).trim() || (mitBild ? 'Was ist auf diesem Bild zu sehen?' : '')
     if (!text) return
+    if (sprache.hoert) sprache.stop()
     setInput('')
+    setBild(null)
+    setEingabeFehler('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
-    await handleSendWithHistory(text, conversation.messages)
+    await handleSendWithHistory(text, conversation.messages, mitBild ?? undefined)
+  }
+
+  async function bildGewaehlt(datei: File | undefined) {
+    if (!datei) return
+    setEingabeFehler('')
+    try {
+      setBild(await ladeUndVerkleinereBild(datei))
+      textareaRef.current?.focus()
+    } catch (e) {
+      setEingabeFehler((e as Error).message)
+    }
   }
 
   async function handleEditAndResend(messageId: string, newText: string) {
@@ -300,20 +326,49 @@ export default function ChatView({
 
       <div className="px-4 pt-2 pb-3">
         <div className="max-w-3xl mx-auto">
+          {bild && (
+            <div className="mb-2 flex items-center gap-3 bg-white border border-[#e6e1da] rounded-xl px-3 py-2">
+              <img src={bild} alt="Angehängtes Bild" className="w-12 h-12 object-cover rounded-lg border border-gray-200" />
+              <p className="flex-1 text-xs text-gray-500">
+                Das Bild gilt nur für deine nächste Frage und wird nicht gespeichert. Bildinhalte sind kein Nachweis am Fahrzeug.
+              </p>
+              <button type="button" aria-label="Bild entfernen" onClick={() => setBild(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><X size={14} /></button>
+            </div>
+          )}
           <div className="flex items-end gap-2 bg-white border border-[#e6e1da] rounded-2xl px-3 py-2 shadow-[0_10px_30px_-16px_rgba(40,25,10,0.28)] focus-within:border-gray-300 focus-within:ring-2 focus-within:ring-orange-200/50 transition-all">
+            <label title="Bild anhängen" className={`p-1.5 rounded-lg shrink-0 mb-0.5 transition-colors ${
+              isStreaming ? 'text-gray-300 cursor-not-allowed' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100 cursor-pointer'}`}>
+              <ImagePlus size={16} />
+              <span className="sr-only">Bild anhängen</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" className="sr-only"
+                disabled={isStreaming}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void bildGewaehlt(f) }} />
+            </label>
             <textarea
               ref={textareaRef}
               value={input}
               onChange={(e) => { setInput(e.target.value); autoResize() }}
               onKeyDown={handleKeyDown}
               rows={1}
-              placeholder="Stelle eine Frage zu deinem Auto…"
+              placeholder={sprache.hoert ? 'Ich höre zu …' : bild ? 'Frage zum Bild (optional) …' : 'Stelle eine Frage zu deinem Auto…'}
+              aria-label="Nachricht"
               // text-base (16px) auf Mobile, sonst zoomt iOS/Chrome beim Fokussieren
               // automatisch hinein (Browser-Heuristik ab <16px) — ab sm: zurück auf
               // die Desktop-Groesse text-sm. Kein user-scalable=no/maximum-scale:
               // das waere eine Accessibility-Verschlechterung statt einer Reparatur.
               className="flex-1 bg-transparent text-base sm:text-sm text-gray-900 placeholder-gray-400 resize-none outline-none leading-6 py-1 max-h-40"
             />
+            {!isStreaming && sprache.unterstuetzt && (
+              <button type="button" onClick={sprache.hoert ? sprache.stop : sprache.start}
+                aria-pressed={sprache.hoert}
+                title={sprache.hoert ? 'Aufnahme beenden' : 'Spracheingabe'}
+                className={`p-1.5 rounded-lg shrink-0 mb-0.5 transition-colors ${
+                  sprache.hoert ? 'bg-red-50 text-red-600 ring-1 ring-red-200' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'}`}>
+                {sprache.hoert ? <Square size={14} /> : <Mic size={16} />}
+                <span className="sr-only">{sprache.hoert ? 'Aufnahme beenden' : 'Spracheingabe starten'}</span>
+              </button>
+            )}
             {isStreaming ? (
               <button
                 onClick={handleStop}
@@ -324,13 +379,18 @@ export default function ChatView({
             ) : (
               <button
                 onClick={() => handleSend()}
-                disabled={!input.trim()}
+                disabled={!input.trim() && !bild}
+                aria-label="Senden"
                 className="p-1.5 bg-gray-900 rounded-lg text-white hover:bg-gray-700 disabled:bg-gray-200 disabled:text-gray-400 shrink-0 mb-0.5 transition-colors"
               >
                 <Send size={14} />
               </button>
             )}
           </div>
+          {(eingabeFehler || sprache.fehler) && (
+            <p role="alert" className="text-xs text-red-700 mt-2">{eingabeFehler || sprache.fehler}</p>
+          )}
+          {sprache.zwischentext && <p className="text-xs text-gray-400 italic mt-1.5">{sprache.zwischentext}</p>}
           <p className="text-center text-xs text-gray-400 mt-2">
             KI-Antworten können Fehler enthalten. Wichtige Entscheidungen bitte prüfen.
           </p>
@@ -401,6 +461,9 @@ function MessageBubble({
       <div className="flex justify-end group/msg">
         <div className="relative">
           <div className="inline-block max-w-[min(88vw,560px)] bg-gray-900 text-white rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
+            {message.bild && (
+              <img src={message.bild} alt="Angehängtes Bild" className="mb-2 max-h-48 rounded-lg" />
+            )}
             {message.content}
           </div>
           {!editDisabled && !message.streaming && (

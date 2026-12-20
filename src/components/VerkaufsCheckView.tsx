@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { TrendingUp, Loader2, Clock, History, ChevronDown } from 'lucide-react'
 import { runVerkaufsCheck, apiSaveCheck, apiGetCheck, PaymentRequiredError } from '../api/client'
+import SchnellErfassung from './eingabe/SchnellErfassung'
+import { VERKAUFSCHECK_FELDER, VERKAUFSCHECK_WEITERE, verkaufscheckUebernehmen } from './eingabe/formularFelder'
 import SourceBadge from './SourceBadge'
 import AnalyseFrageChat from './AnalyseFrageChat'
 import HistorieHinweis from './HistorieHinweis'
@@ -260,6 +262,14 @@ export default function VerkaufsCheckView({ savedCheck, onCheckSaved, onClearSav
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {!savedCheck && (
+            <SchnellErfassung ziel="verkaufscheck" felder={VERKAUFSCHECK_FELDER} akzent="green"
+              sprachBeispiel="VW Golf 7, 2017, 95.000 Kilometer, Diesel, Schaltgetriebe, zwei Vorbesitzer"
+              onUebernehmen={(werte) => {
+                setForm((f) => verkaufscheckUebernehmen(f, werte))
+                if (VERKAUFSCHECK_WEITERE.some((k) => k in werte)) setShowMore(true)
+              }} />
+          )}
           <div className="bg-white border border-[#e6e1da] rounded-2xl p-6 space-y-5 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
             <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#a49c92]">Dein Fahrzeug</p>
             <div className="grid grid-cols-2 gap-4">

@@ -20,6 +20,8 @@ import {
   alsMap, referenzFuer, referenzLabel, uebernehmeReferenz, type Referenzen,
 } from './kraftstoffReferenz'
 import AutokostenErgebnis from './AutokostenErgebnis'
+import SchnellErfassung from '../eingabe/SchnellErfassung'
+import { AUTOKOSTEN_FELDER, autokostenUebernehmen } from '../eingabe/formularFelder'
 
 // Auf Touch-Geraeten 16 px: unter 16 px zoomt iOS Safari beim Antippen und bleibt gezoomt.
 const inputCls =
@@ -201,6 +203,15 @@ export default function AutokostenView() {
             </p>
           </div>
         )}
+
+        <div className="mb-4">
+          <SchnellErfassung ziel="autokosten" felder={AUTOKOSTEN_FELDER} akzent="orange"
+            sprachBeispiel="Kaufpreis 18.000 Euro, Diesel, 5,8 Liter, 20.000 Kilometer im Jahr, Versicherung 700 Euro"
+            onUebernehmen={(werte) => {
+              setForm((f) => autokostenUebernehmen(f, werte))
+              if (['wertverlustJahr', 'budgetMonat', 'garageMonat'].some((k) => k in werte)) setShowMore(true)
+            }} />
+        </div>
 
         <form onSubmit={berechnen} className="rounded-2xl border border-[#e6e1da] bg-white shadow-[0_20px_44px_-30px_rgba(40,25,10,0.24)] overflow-hidden">
           <div className="divide-y divide-[#efe9df]">

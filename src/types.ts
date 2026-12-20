@@ -27,6 +27,10 @@ export interface Message {
   id: string
   role: 'user' | 'assistant'
   content: string
+  /** Nur in der laufenden Sitzung: angehängtes Bild (verkleinerte Data-URL) zur
+   *  Anzeige in der eigenen Nachricht. Wird nicht gespeichert und nicht in den
+   *  Verlauf übernommen; das Bild gilt nur für diese eine Frage. */
+  bild?: string
   meta?: SourceMeta
   streaming?: boolean
   statusText?: string

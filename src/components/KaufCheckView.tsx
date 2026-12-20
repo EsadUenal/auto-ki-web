@@ -7,6 +7,8 @@ import PurchaseGate, { PaymentReturnHinweis, usePaymentReturn } from './Purchase
 import SourceBadge from './SourceBadge'
 import AnalyseFrageChat from './AnalyseFrageChat'
 import HistorieHinweis from './HistorieHinweis'
+import SchnellErfassung from './eingabe/SchnellErfassung'
+import { KAUFCHECK_FELDER, KAUFCHECK_WEITERE, kaufcheckUebernehmen } from './eingabe/formularFelder'
 import CheckSpeicherHinweis from './CheckSpeicherHinweis'
 import { LaufUnklarError, neueLaufId, type SpeicherZustand } from '../api/lauf'
 import { SpeicherFehler, speicherHinweis, type SpeicherFehlerArt } from '../api/historie'
@@ -285,6 +287,14 @@ export default function KaufCheckView({ savedCheck, onCheckSaved, onClearSaved }
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {!savedCheck && (
+            <SchnellErfassung ziel="kaufcheck" felder={KAUFCHECK_FELDER} akzent="blue"
+              sprachBeispiel="BMW 320d, Baujahr 2016, 128.000 Kilometer, 14.990 Euro, Automatik"
+              onUebernehmen={(werte) => {
+                setForm((f) => kaufcheckUebernehmen(f, werte))
+                if (KAUFCHECK_WEITERE.some((k) => k in werte)) setShowMore(true)
+              }} />
+          )}
           <div className="bg-white border border-[#e6e1da] rounded-2xl p-6 space-y-5 shadow-[0_16px_36px_-24px_rgba(40,25,10,0.28)]">
             <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#a49c92]">Fahrzeugdaten</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

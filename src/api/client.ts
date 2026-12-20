@@ -482,6 +482,8 @@ export async function streamChat(
   callbacks: ChatStreamCallbacks,
   signal?: AbortSignal,
   fahrzeugKontext?: string,
+  /** Optional ein Bild (Data-URL) zu genau dieser Frage. */
+  bild?: string,
 ): Promise<void> {
   let response: Response
   try {
@@ -499,6 +501,7 @@ export async function streamChat(
         // Discover-Fast-Path: ausgewähltes Fahrzeug mitgeben (Backend übernimmt die
         // Baureihe deterministisch statt sie neu zu erraten).
         fahrzeug_kontext: fahrzeugKontext || undefined,
+        bild_base64: bild || undefined,
       }),
       signal,
     })
@@ -1306,4 +1309,44 @@ export async function apiRedeemBeta(token: string): Promise<BetaEinloesung> {
     throw new Error(data ? extractMessage(data) : consumerServiceError('Die Aktivierung', res.status))
   }
   return data as BetaEinloesung
+}
+
+// ---- Bild- und Spracheingabe: Angaben als Formular-Vorschläge ----
+
+export interface EingabeAuslesenAntwort {
+  felder: Record<string, unknown>
+  quelle: 'bild' | 'text'
+  hinweis: string
+}
+
+/**
+ * Lässt erkennbare Angaben aus einem Bild ODER einem gesprochenen Text auslesen.
+ * Das Ergebnis sind Vorschläge; übernommen wird erst nach Prüfung durch den Nutzer.
+ * Braucht ein Konto (Server: 401 ohne Login). Fehler kommen als nutzerfertiger Text.
+ */
+export async function apiEingabeAuslesen(
+  ziel: 'kaufcheck' | 'verkaufscheck' | 'autofinder' | 'autokosten',
+  eingabe: { bild: string } | { text: string },
+  signal?: AbortSignal,
+): Promise<EingabeAuslesenAntwort> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/api/v1/eingabe/auslesen`, {
+      method: 'POST',
+      headers: authHeaders(),
+      credentials: 'include',
+      body: JSON.stringify('bild' in eingabe ? { ziel, bild_base64: eingabe.bild } : { ziel, text: eingabe.text }),
+      signal,
+    })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e
+    throw new Error(BACKEND_NICHT_ERREICHBAR)
+  }
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Bitte melde dich an, um Bilder oder Spracheingaben auswerten zu lassen.')
+    if (res.status === 413) throw new Error('Das Bild ist zu groß. Bitte wähle ein kleineres Bild.')
+    throw new Error(data ? extractMessage(data) : consumerServiceError('Die automatische Erkennung', res.status))
+  }
+  return data as EingabeAuslesenAntwort
 }

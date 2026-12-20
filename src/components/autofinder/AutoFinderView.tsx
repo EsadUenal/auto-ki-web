@@ -30,6 +30,8 @@ import {
   type GespeicherteSuche,
 } from './logic'
 import ResultCard from './ResultCard'
+import SchnellErfassung from '../eingabe/SchnellErfassung'
+import { AUTOFINDER_FELDER, autofinderUebernehmen } from '../eingabe/formularFelder'
 
 type MultiKey = 'karosserie' | 'kraftstoff' | 'getriebe' | 'antrieb'
 
@@ -322,6 +324,16 @@ export default function AutoFinderView() {
             </div>
           </div>
         )}
+
+        <div className="mb-4">
+          <SchnellErfassung ziel="autofinder" felder={AUTOFINDER_FELDER} akzent="orange"
+            sprachBeispiel="Kombi oder SUV, Diesel oder Hybrid, Automatik, bis 20.000 Euro, viel Langstrecke"
+            onUebernehmen={(werte) => {
+              setForm((f) => autofinderUebernehmen(f, werte))
+              if (['antrieb', 'baujahr_von', 'baujahr_bis', 'leistung_min_ps', 'leistung_max_ps', 'marken_bevorzugt',
+                'marken_ausschliessen'].some((k) => k in werte)) setShowMore(true)
+            }} />
+        </div>
 
         <form onSubmit={submit} className="rounded-2xl border border-[#e6e1da] bg-white shadow-[0_20px_44px_-30px_rgba(40,25,10,0.24)] overflow-hidden">
           <div className="divide-y divide-[#efe9df]">

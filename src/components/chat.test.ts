@@ -82,9 +82,10 @@ test('E: vorausgewaehltes Fahrzeug wird vorangestellt, nicht in die Frage gemisc
 test('F: der Verlauf wird aus den Nachrichten der Unterhaltung gebaut, nicht aus globalem State', () => {
   // handleSendWithHistory bekommt die Vorgaengernachrichten als Parameter —
   // damit ein Bearbeiten-und-neu-senden den Verlauf korrekt abschneidet.
-  assert.match(chatView, /async function handleSendWithHistory\(text: string, priorMessages: Message\[\]\)/)
+  // Optionaler dritter Parameter: Bild zu genau dieser Frage (Bildeingabe im Chat).
+  assert.match(chatView, /async function handleSendWithHistory\(text: string, priorMessages: Message\[\](, bildDaten\?: string)?\)/)
   assert.match(chatView, /const verlauf = baueVerlauf\(priorMessages, car\)/)
-  assert.match(chatView, /handleSendWithHistory\(text, conversation\.messages\)/)
+  assert.match(chatView, /handleSendWithHistory\(text, conversation\.messages(, mitBild \?\? undefined)?\)/)
   assert.match(chatView, /handleSendWithHistory\(newText\.trim\(\), conversation\.messages\.slice\(0, idx\)\)/)
 })
 
