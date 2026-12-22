@@ -784,3 +784,14 @@ test('V2: mobile Story zeigt nur die Bühne „Prüfen“, der Desktop alle vier
   // Desktop rendert weiterhin für jeden Schritt eine Bühne.
   assert.match(storyStage, /<Buehne i=\{i\} aktiv=\{anteil > 0\.35\} reduziert=\{reduziert\} \/>/)
 })
+
+test('Mobiles Menü: Fokus in den Dialog, Escape schließt, Fokus zurück zum Menüknopf (Tastatur, WCAG 2.1.2/2.4.3)', () => {
+  const kopf = readFileSync(new URL('./LandingHeader.tsx', import.meta.url), 'utf8')
+  assert.match(kopf, /role="dialog" aria-modal="true"/)
+  assert.match(kopf, /schliessenKnopf\.current\?\.focus\(\)/, 'Fokus beim Öffnen auf "Menü schließen"')
+  assert.match(kopf, /e\.key === 'Escape'\) setOffen\(false\)/, 'Escape schließt')
+  assert.match(kopf, /document\.removeEventListener\('keydown', taste\)/, 'Listener wird entfernt')
+  assert.match(kopf, /knopf\?\.focus\(\)/, 'Fokus kehrt zum Menüknopf zurück')
+  assert.match(kopf, /ref=\{menueKnopf\}[\s\S]{0,80}aria-label="Menü öffnen"/)
+  assert.match(kopf, /ref=\{schliessenKnopf\}[\s\S]{0,80}aria-label="Menü schließen"/)
+})

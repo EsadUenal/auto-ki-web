@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { REGISTER_ROUTE } from './links'
@@ -27,12 +27,24 @@ export default function LandingHeader() {
   // als gehoere er nicht zur Seite. Er faerbt sich deshalb weich mit.
   const dunkel = useDunkelDarunter()
 
+  const menueKnopf = useRef<HTMLButtonElement>(null)
+  const schliessenKnopf = useRef<HTMLButtonElement>(null)
+
   // Hintergrund nicht scrollen lassen, solange der Drawer offen ist.
+  // Tastatur (modaler Dialog): Fokus in den Drawer, Escape schließt, danach Fokus zurück zum Menüknopf.
   useEffect(() => {
     if (!offen) return
     const vorher = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = vorher }
+    schliessenKnopf.current?.focus()
+    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') setOffen(false) }
+    document.addEventListener('keydown', taste)
+    const knopf = menueKnopf.current
+    return () => {
+      document.body.style.overflow = vorher
+      document.removeEventListener('keydown', taste)
+      knopf?.focus()
+    }
   }, [offen])
 
   return (
@@ -79,7 +91,7 @@ export default function LandingHeader() {
             </Link>
           </div>
 
-          <button type="button" onClick={() => setOffen(true)}
+          <button type="button" ref={menueKnopf} onClick={() => setOffen(true)}
             aria-label="Menü öffnen" aria-expanded={offen} aria-controls="landing-drawer"
             className={`md:hidden -mr-2 rounded-lg p-2 transition-colors duration-500 ${FOKUS_RING} ${
               dunkel ? 'text-white/80 hover:bg-white/10' : 'text-gray-600 hover:bg-[#f1ece4]'
@@ -97,7 +109,7 @@ export default function LandingHeader() {
             className="absolute right-0 top-0 h-full w-[84%] max-w-xs overflow-y-auto border-l border-[#ece7e0] bg-[#fbf9f6] p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-base font-bold tracking-tight text-gray-900">Menü</span>
-              <button type="button" onClick={() => setOffen(false)} aria-label="Menü schließen"
+              <button type="button" ref={schliessenKnopf} onClick={() => setOffen(false)} aria-label="Menü schließen"
                 className={`-mr-2 rounded-lg p-2 text-gray-600 transition-colors hover:bg-[#f1ece4] ${FOKUS_RING}`}>
                 <X size={20} aria-hidden="true" />
               </button>
