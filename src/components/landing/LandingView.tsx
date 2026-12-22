@@ -16,6 +16,7 @@ import {
   PRICING_ROUTE, REGISTER_ROUTE, VERKAUFSCHECK_ROUTE,
 } from './links'
 import { FOKUS_RING } from './styles'
+import { KONTINGENT, PREIS } from '../angebot'
 
 /**
  * ENFAL Landingpage.
@@ -121,7 +122,7 @@ const FAQ = [
   {
     frage: 'Ist ENFAL kostenlos?',
     antwort: 'Der Einstieg ist kostenlos. Ohne Konto kannst du eine AutoFinder-Demo-Suche pro Tag '
-      + 'machen. Mit einem kostenlosen Konto bekommst du 5 AutoFinder-Suchen und 5 KI-Chat-Nachrichten '
+      + `machen. Mit einem kostenlosen Konto bekommst du ${KONTINGENT.autofinderFree} AutoFinder-Suchen und ${KONTINGENT.chatFree} KI-Chat-Nachrichten `
       + 'pro Monat, der Autokosten-Rechner ist unbegrenzt nutzbar. Kauf- und VerkaufsCheck sind '
       + 'kostenpflichtig.',
   },
@@ -129,7 +130,7 @@ const FAQ = [
     frage: 'Kann ich den AutoFinder ohne Konto testen?',
     antwort: 'Ja. Eine vollständige Suche pro Tag läuft ohne Registrierung. Danach brauchst du ein '
       + 'kostenloses Konto. Deine bereits genutzte Demo wird dabei nicht angerechnet: du startest mit '
-      + 'vollen 5 Suchen im Monat.',
+      + `vollen ${KONTINGENT.autofinderFree} Suchen im Monat.`,
   },
   {
     frage: 'Muss ich ein Abo abschließen?',
@@ -332,7 +333,7 @@ export default function LandingView() {
                 icon: <Search size={20} aria-hidden="true" />, farbe: 'text-orange-600 bg-orange-50',
                 titel: 'AutoFinder', to: AUTOFINDER_ROUTE, cta: 'AutoFinder öffnen',
                 text: 'Beschreibe Budget, Nutzung und was dir wichtig ist. ENFAL schlägt passende Baureihen vor und begründet jeden Vorschlag.',
-                punkte: ['1 Demo-Suche pro Tag ohne Konto', '5 Suchen pro Monat mit kostenlosem Konto'],
+                punkte: [`${KONTINGENT.autofinderDemoProTag} Demo-Suche pro Tag ohne Konto`, `${KONTINGENT.autofinderFree} Suchen pro Monat mit kostenlosem Konto`],
               },
               {
                 icon: <Calculator size={20} aria-hidden="true" />, farbe: 'text-emerald-600 bg-emerald-50',
@@ -344,7 +345,7 @@ export default function LandingView() {
                 icon: <MessageSquare size={20} aria-hidden="true" />, farbe: 'text-blue-600 bg-blue-50',
                 titel: 'KI-Chat', to: CHAT_ROUTE, cta: 'Chat öffnen',
                 text: 'Fragen zu Modellen, Motoren, Wartung oder einem konkreten Inserat, in normaler Sprache und mit Bezug auf deine Fahrzeugdaten.',
-                punkte: ['5 Nachrichten pro Monat im kostenlosen Konto', '100 Nachrichten pro Monat mit ENFAL Plus'],
+                punkte: [`${KONTINGENT.chatFree} Nachrichten pro Monat im kostenlosen Konto`, `${KONTINGENT.chatPlus} Nachrichten pro Monat mit ENFAL Plus`],
               },
             ].map((w, i) => (
               <Reveal key={w.titel} verzoegerung={i * 110}>
@@ -381,7 +382,7 @@ export default function LandingView() {
                 text="Der VerkaufsCheck dreht dieselbe Analyse um: Was ist dein Fahrzeug wert, was solltest du vorher wissen, und wie beschreibst du es so, dass Käufer es ernst nehmen."
               />
               <div className="mt-8 flex flex-wrap items-end gap-2.5">
-                <span className="text-4xl font-bold tracking-[-0.04em] text-gray-900">8,99 €</span>
+                <span className="text-4xl font-bold tracking-[-0.04em] text-gray-900">{PREIS.verkaufscheck}</span>
                 <span className="pb-1 text-sm font-medium text-gray-500">einmalig pro Check</span>
               </div>
               <p className="mt-3 text-sm text-gray-500">Gekauftes Guthaben verfällt nicht.</p>
@@ -475,14 +476,14 @@ export default function LandingView() {
 
             <div className="mt-12 grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1.25fr] lg:items-end">
               {[
-                { titel: 'ENFAL Free', preis: '0 €', zusatz: 'dauerhaft kostenlos',
-                  punkte: ['5 AutoFinder-Suchen / Monat', '5 KI-Chat-Nachrichten / Monat', 'Autokosten unbegrenzt'] },
-                { titel: 'KaufCheck', preis: '5,99 €', zusatz: 'einmalig',
+                { titel: 'ENFAL Free', preis: PREIS.free, zusatz: 'dauerhaft kostenlos',
+                  punkte: [`${KONTINGENT.autofinderFree} AutoFinder-Suchen / Monat`, `${KONTINGENT.chatFree} KI-Chat-Nachrichten / Monat`, 'Autokosten unbegrenzt'] },
+                { titel: 'KaufCheck', preis: PREIS.kaufcheck, zusatz: 'einmalig',
                   punkte: ['1 KaufCheck', 'Guthaben verfällt nicht'] },
-                { titel: 'VerkaufsCheck', preis: '8,99 €', zusatz: 'einmalig',
+                { titel: 'VerkaufsCheck', preis: PREIS.verkaufscheck, zusatz: 'einmalig',
                   punkte: ['1 VerkaufsCheck', 'Guthaben verfällt nicht'] },
-                { titel: 'ENFAL Plus', preis: '16,99 €', zusatz: 'pro Monat', hervor: true,
-                  punkte: ['5 KaufChecks / Monat', '1 VerkaufsCheck / Monat', '50 AutoFinder-Suchen / Monat', '100 KI-Chat-Nachrichten / Monat'] },
+                { titel: 'ENFAL Plus', preis: PREIS.plus, zusatz: 'pro Monat', hervor: true,
+                  punkte: [`${KONTINGENT.plusKaufchecks} KaufChecks / Monat`, `${KONTINGENT.plusVerkaufschecks} VerkaufsCheck / Monat`, `${KONTINGENT.autofinderPlus} AutoFinder-Suchen / Monat`, `${KONTINGENT.chatPlus} KI-Chat-Nachrichten / Monat`] },
               ].map((p, i) => (
                 <Reveal key={p.titel} verzoegerung={i * 80}>
                   <div className={`h-full rounded-2xl border bg-white p-6 ${

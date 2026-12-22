@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { KONTINGENT, PREIS } from './angebot.ts'
 import test from 'node:test'
 
 /**
@@ -29,25 +30,31 @@ test('B: Free zeigt 5 KI-Chat-Nachrichten pro Monat (SEC-05)', () => {
 })
 
 test('C: KaufCheck kostet 5,99 € einmalig', () => {
-  assert.match(pricing, /title="KaufCheck"[\s\S]{0,120}price="5,99 €"/)
+  // L3: Die Preisseite zeigt an dieser Stelle PREIS.kaufcheck; der Wert ist unverändert 5,99 €.
+  assert.match(pricing, /title="KaufCheck"[\s\S]{0,120}price=\{PREIS\.kaufcheck\}/)
+  assert.equal(PREIS.kaufcheck, '5,99 €')
   assert.match(pricing, /einmalig pro Check/)
 })
 
 test('D: VerkaufsCheck kostet 8,99 € einmalig', () => {
-  assert.match(pricing, /title="VerkaufsCheck"[\s\S]{0,120}price="8,99 €"/)
+  assert.match(pricing, /title="VerkaufsCheck"[\s\S]{0,120}price=\{PREIS\.verkaufscheck\}/)
+  assert.equal(PREIS.verkaufscheck, '8,99 €')
 })
 
 test('E: ENFAL Plus kostet 16,99 € pro Monat', () => {
-  assert.match(pricing, /16,99 €/)
+  assert.match(pricing, /\{PREIS\.plus\}<\/span>/)
+  assert.match(pricing, /\{PREIS\.plus\} pro Monat\. Verlängert sich/)
+  assert.equal(PREIS.plus, '16,99 €')
   assert.match(pricing, /pro Monat/)
   assert.match(pricing, /ENFAL Plus/)
 })
 
 test('F/G/H/I: Plus nennt alle enthaltenen Kontingente', () => {
-  assert.match(pricing, /'5 KaufChecks pro Monat'/)
-  assert.match(pricing, /'1 VerkaufsCheck pro Monat'/)
-  assert.match(pricing, /'50 AutoFinder-Suchen pro Monat'/)
-  assert.match(pricing, /'100 KI-Chat-Nachrichten pro Monat'/)
+  assert.match(pricing, /`\$\{KONTINGENT\.plusKaufchecks\} KaufChecks pro Monat`/)
+  assert.match(pricing, /`\$\{KONTINGENT\.plusVerkaufschecks\} VerkaufsCheck pro Monat`/)
+  assert.match(pricing, /`\$\{KONTINGENT\.autofinderPlus\} AutoFinder-Suchen pro Monat`/)
+  assert.match(pricing, /`\$\{KONTINGENT\.chatPlus\} KI-Chat-Nachrichten pro Monat`/)
+  assert.deepEqual([KONTINGENT.plusKaufchecks, KONTINGENT.plusVerkaufschecks, KONTINGENT.autofinderPlus, KONTINGENT.chatPlus], [5, 1, 50, 100])
 })
 
 test('J: Autokosten ist in Free UND Plus unbegrenzt', () => {

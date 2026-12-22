@@ -4,6 +4,7 @@ import { Lock, Loader2 } from 'lucide-react'
 import { apiKaufeCheck, apiKaufePlus, apiPaymentStatus } from '../api/client'
 import type { CheckProdukt } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { PREIS } from './angebot'
 
 /**
  * Kauf-Gate für einen einzelnen Check.
@@ -26,8 +27,8 @@ import { useAuth } from '../context/AuthContext'
  */
 
 export const PRODUKT_INFO: Record<CheckProdukt, { titel: string; preis: string; route: string }> = {
-  kaufcheck:     { titel: 'KaufCheck',     preis: '5,99 €', route: '/kaufcheck' },
-  verkaufscheck: { titel: 'VerkaufsCheck', preis: '8,99 €', route: '/verkaufscheck' },
+  kaufcheck:     { titel: 'KaufCheck',     preis: PREIS.kaufcheck, route: '/kaufcheck' },
+  verkaufscheck: { titel: 'VerkaufsCheck', preis: PREIS.verkaufscheck, route: '/verkaufscheck' },
 }
 
 /** Wie lange nach der Rückkehr auf den Webhook gewartet wird. */
@@ -213,7 +214,7 @@ export function PlusCheckout({ onAbbrechen }: { onAbbrechen?: () => void }) {
     <div className="rounded-2xl border border-orange-200 bg-orange-50/50 p-5 mt-4">
       <p className="font-semibold text-gray-900 mb-1">ENFAL Plus abschließen</p>
       <p className="text-sm text-gray-600 mb-4">
-        16,99 € pro Monat, monatlich kündbar. Die Verlängerung erfolgt automatisch,
+        {PREIS.plus} pro Monat, monatlich kündbar. Die Verlängerung erfolgt automatisch,
         bis du kündigst.
       </p>
       <Zustimmungen agb={agb} setAgb={setAgb} widerruf={widerruf} setWiderruf={setWiderruf} farbe="orange" />

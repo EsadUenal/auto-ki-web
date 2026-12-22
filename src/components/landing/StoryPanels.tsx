@@ -9,6 +9,7 @@ import {
   SHOWCASE_BAUREIHE, SHOWCASE_FAHRZEUG, SHOWCASE_KOSTEN, SHOWCASE_KOSTEN_TEILE,
   SHOWCASE_SCHWACHSTELLEN, SHOWCASE_TECHNIK, SHOWCASE_WEITERE,
 } from './showcase'
+import { PREIS } from '../angebot'
 
 /**
  * Die vier Bühnenbilder der Scroll-Story.
@@ -225,7 +226,7 @@ export function PanelPruefen({ aktiv, reduziert }: PanelProps) {
           ENFAL · KaufCheck · {k.marke} {k.modell} {k.motor}
         </span>
         <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-300">
-          5,99 €
+          {PREIS.kaufcheck}
         </span>
       </div>
 

@@ -4,6 +4,7 @@ import { useInView, useReducedMotion, useZaehler } from './motion'
 import { PLUS_KONTINGENTE } from './showcase'
 import { PRICING_ROUTE } from './links'
 import { FOKUS_RING } from './styles'
+import { PREIS } from '../angebot'
 
 /**
  * ENFAL Plus als eigenständige, dunkle Fläche.
@@ -105,7 +106,7 @@ export default function PlusStage() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-end gap-2.5">
-              <span className="text-5xl font-bold tracking-[-0.045em] text-white">16,99 €</span>
+              <span className="text-5xl font-bold tracking-[-0.045em] text-white">{PREIS.plus}</span>
               <span className="pb-1.5 text-sm font-medium text-white/45">pro Monat</span>
             </div>
 

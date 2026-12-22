@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { PREIS } from './angebot.ts'
 import test from 'node:test'
 
 /**
@@ -66,10 +67,17 @@ test('I/J: jede Check-Seite kauft ausschliesslich ihr eigenes Produkt', () => {
 })
 
 test('Preise stehen im Gate genau einmal und passen zur Preisseite', () => {
-  assert.match(gate, /kaufcheck:\s*\{ titel: 'KaufCheck',\s*preis: '5,99 €'/)
-  assert.match(gate, /verkaufscheck: \{ titel: 'VerkaufsCheck', preis: '8,99 €'/)
-  assert.match(pricing, /price="5,99 €"/)
-  assert.match(pricing, /price="8,99 €"/)
+  // L3: Gate und Preisseite lesen denselben Wert aus angebot.ts; der Betrag ist unverändert.
+  assert.match(gate, /kaufcheck:\s*\{ titel: 'KaufCheck',\s*preis: PREIS\.kaufcheck,/)
+  assert.match(gate, /verkaufscheck: \{ titel: 'VerkaufsCheck', preis: PREIS\.verkaufscheck,/)
+  assert.match(pricing, /price=\{PREIS\.kaufcheck\}/)
+  assert.match(pricing, /price=\{PREIS\.verkaufscheck\}/)
+  assert.match(gate, /import \{ PREIS \} from '\.\/angebot'/)
+  assert.match(pricing, /import \{ KONTINGENT, PREIS \} from '\.\/angebot'/)
+  assert.equal(PREIS.kaufcheck, '5,99 €')
+  assert.equal(PREIS.verkaufscheck, '8,99 €')
+  assert.match(gate, /\{PREIS\.plus\} pro Monat, monatlich kündbar/)
+  assert.equal(PREIS.plus, '16,99 €')
   // Gate und Preisseite duerfen nie auseinanderlaufen.
   assert.doesNotMatch(gate, /9,99|7,99/)
 })

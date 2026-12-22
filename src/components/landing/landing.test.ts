@@ -16,6 +16,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { KONTINGENT, PREIS } from '../angebot.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const lies = (p: string) => readFileSync(join(here, p), 'utf8')
@@ -115,18 +116,22 @@ test('T: Header und Abschluss-CTA nutzen beide denselben Register-Weg', () => {
 
 test('D: die eine anonyme Demo-Suche wird korrekt erwähnt (pro Tag, ohne Konto)', () => {
   assert.match(view, /1 Suche kostenlos testen, ganz ohne Konto/)
-  assert.match(view, /1 Demo-Suche pro Tag ohne Konto/)
+  // L3: Zahl kommt aus angebot.ts (unverändert 1).
+  assert.match(view, /`\$\{KONTINGENT\.autofinderDemoProTag\} Demo-Suche pro Tag ohne Konto`/)
+  assert.equal(KONTINGENT.autofinderDemoProTag, 1)
   assert.doesNotMatch(alles, /Demo-Suche pro Monat/)
 })
 
 test('E: Free-Konto nennt 5 AutoFinder-Suchen pro Monat', () => {
-  assert.match(view, /5 Suchen pro Monat mit kostenlosem Konto/)
-  assert.match(view, /5 AutoFinder-Suchen/)
+  assert.match(view, /`\$\{KONTINGENT\.autofinderFree\} Suchen pro Monat mit kostenlosem Konto`/)
+  assert.match(view, /\$\{KONTINGENT\.autofinderFree\} AutoFinder-Suchen/)
+  assert.equal(KONTINGENT.autofinderFree, 5)
 })
 
 test('F: Free-Konto nennt 5 KI-Chat-Nachrichten pro Monat (SEC-05)', () => {
-  assert.match(view, /'5 Nachrichten pro Monat im kostenlosen Konto'/)
-  assert.match(view, /5 KI-Chat-Nachrichten/)
+  assert.match(view, /`\$\{KONTINGENT\.chatFree\} Nachrichten pro Monat im kostenlosen Konto`/)
+  assert.match(view, /\$\{KONTINGENT\.chatFree\} KI-Chat-Nachrichten/)
+  assert.equal(KONTINGENT.chatFree, 5)
   assert.doesNotMatch(view, /20 (KI-Chat-)?Nachrichten/)
 })
 
@@ -148,17 +153,22 @@ test('E/F: kein "unbegrenzt" bei AutoFinder oder Chat — nur bei Autokosten', (
 // ── G/H/I) Preise ───────────────────────────────────────────────────────────
 
 test('G: KaufCheck kostet 5,99 € einmalig', () => {
-  assert.match(alles, /5,99 €/)
+  assert.match(alles, /preis: PREIS\.kaufcheck, zusatz: 'einmalig'/)
+  assert.match(alles, /Für \$\{PREIS\.kaufcheck\} einmalig\./)
+  assert.equal(PREIS.kaufcheck, '5,99 €')
   assert.match(alles, /einmalig/)
 })
 
 test('H: VerkaufsCheck kostet 8,99 € einmalig', () => {
-  assert.match(view, /8,99 €/)
+  assert.match(view, /\{PREIS\.verkaufscheck\}<\/span>/)
+  assert.match(view, /preis: PREIS\.verkaufscheck, zusatz: 'einmalig'/)
+  assert.equal(PREIS.verkaufscheck, '8,99 €')
   assert.match(view, /einmalig pro Check/)
 })
 
 test('I: ENFAL Plus kostet 16,99 € pro Monat', () => {
-  assert.match(alles, /16,99 €/)
+  assert.match(alles, /preis: PREIS\.plus, zusatz: 'pro Monat'/)
+  assert.equal(PREIS.plus, '16,99 €')
   assert.match(alles, /pro Monat/)
 })
 
@@ -166,15 +176,16 @@ test('I: ENFAL Plus kostet 16,99 € pro Monat', () => {
 
 test('J/K/L/M: Plus nennt 5 KaufChecks, 1 VerkaufsCheck, 50 AutoFinder, 100 Chat', () => {
   // Die Zahlen stehen zentral in showcase.ts und werden von PlusStage gerendert.
-  assert.match(showcase, /label: 'KaufChecks',\s+anzahl: 5/)
-  assert.match(showcase, /label: 'VerkaufsCheck',\s+anzahl: 1/)
-  assert.match(showcase, /label: 'AutoFinder-Suchen', anzahl: 50/)
-  assert.match(showcase, /label: 'KI-Chat',\s+anzahl: 100/)
+  assert.match(showcase, /label: 'KaufChecks',\s+anzahl: KONTINGENT\.plusKaufchecks,/)
+  assert.match(showcase, /label: 'VerkaufsCheck',\s+anzahl: KONTINGENT\.plusVerkaufschecks,/)
+  assert.match(showcase, /label: 'AutoFinder-Suchen', anzahl: KONTINGENT\.autofinderPlus,/)
+  assert.match(showcase, /label: 'KI-Chat',\s+anzahl: KONTINGENT\.chatPlus,/)
+  assert.deepEqual([KONTINGENT.plusKaufchecks, KONTINGENT.plusVerkaufschecks, KONTINGENT.autofinderPlus, KONTINGENT.chatPlus], [5, 1, 50, 100])
   // und zusätzlich ausgeschrieben im Preisvergleich
-  assert.match(view, /5 KaufChecks \/ Monat/)
-  assert.match(view, /1 VerkaufsCheck \/ Monat/)
-  assert.match(view, /50 AutoFinder-Suchen \/ Monat/)
-  assert.match(view, /100 KI-Chat-Nachrichten \/ Monat/)
+  assert.match(view, /\$\{KONTINGENT\.plusKaufchecks\} KaufChecks \/ Monat/)
+  assert.match(view, /\$\{KONTINGENT\.plusVerkaufschecks\} VerkaufsCheck \/ Monat/)
+  assert.match(view, /\$\{KONTINGENT\.autofinderPlus\} AutoFinder-Suchen \/ Monat/)
+  assert.match(view, /\$\{KONTINGENT\.chatPlus\} KI-Chat-Nachrichten \/ Monat/)
 })
 
 test('Plus: kein Übertrag wird ehrlich benannt, gekaufte Checks bleiben', () => {
@@ -591,7 +602,8 @@ test('Kosten: die Landingpage löst keinen einzigen Provider-Aufruf aus', () => 
   // Die einzige Produktlogik, die importiert wird, ist der rein lokale
   // Autokosten-Rechner — er rechnet, er ruft nichts auf.
   const importe = [...codeAlles.matchAll(/from '(\.\.\/[^']+)'/g)].map((m) => m[1])
-  const erlaubt = /autofinder\/(logic|VehicleIdentityPanel)|autokosten\/logic/
+  // L3: angebot.ts ist reine Datendatei (Preise/Kontingente) und als einziger weiterer Import erlaubt.
+  const erlaubt = /autofinder\/(logic|VehicleIdentityPanel)|autokosten\/logic|^\.\.\/angebot$/
   for (const i of importe) {
     assert.match(i, erlaubt, `unerwarteter Import aus dem Produktcode: ${i}`)
   }
@@ -711,4 +723,35 @@ test('Produktaussage: nur der tatsächlich vorhandene Übergang AutoFinder → K
   // Einen Übergang AutoFinder → Autokosten gibt es nicht; die Seite darf ihn nicht versprechen.
   assert.match(view, /wandert ohne Abtippen in den KaufCheck\./)
   assert.doesNotMatch(view, /in die Kostenrechnung und in den KaufCheck|AutoFinder → Autokosten → KaufCheck/)
+})
+
+// ── L3: Preise und Kontingente aus einer Quelle ───────────────────────────────
+test('L3: Preis-Literale stehen nur in angebot.ts, Werte unverändert (Pricing V1)', async () => {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const src = fileURLToPath(new URL('../../', import.meta.url))
+  const dateien: string[] = []
+  const lauf = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n)
+      if (statSync(p).isDirectory()) lauf(p)
+      else if (/\.(ts|tsx)$/.test(n) && !/\.test\.ts$/.test(n) && n !== 'angebot.ts') dateien.push(p)
+    }
+  }
+  lauf(src)
+  const treffer = dateien.filter((p) => /\b(5,99|8,99|16,99) ?€/.test(readFileSync(p, 'utf8')))
+  assert.deepEqual(treffer, [], 'Preise nur über PREIS aus angebot.ts')
+  const { PREIS, KONTINGENT } = await import('../angebot.ts')
+  assert.deepEqual(PREIS, { free: '0 €', kaufcheck: '5,99 €', verkaufscheck: '8,99 €', plus: '16,99 €' })
+  assert.deepEqual(KONTINGENT, {
+    autofinderDemoProTag: 1, autofinderFree: 5, autofinderPlus: 50, chatFree: 5, chatPlus: 100,
+    plusKaufchecks: 5, plusVerkaufschecks: 1,
+  })
+})
+
+test('L3: angebot.ts ist reine Daten: keine Importe, kein Netz, keine Logik', () => {
+  const quelle = readFileSync(join(here, '../angebot.ts'), 'utf8')
+  assert.doesNotMatch(quelle, /^import /m)
+  assert.doesNotMatch(quelle, /fetch|XMLHttpRequest|EventSource|WebSocket|function /)
 })

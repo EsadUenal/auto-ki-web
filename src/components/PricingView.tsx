@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { PlusCheckout } from './PurchaseGate'
 import { RETURN_TO_KEY } from './autofinder/logic'
+import { KONTINGENT, PREIS } from './angebot'
 
 const FREE_FEATURES = [
   { icon: <Search size={16} />, text: '5 AutoFinder-Suchen pro Monat' },
@@ -25,10 +26,10 @@ const FREE_FEATURES = [
 ]
 
 const PLUS_FEATURES = [
-  '5 KaufChecks pro Monat',
-  '1 VerkaufsCheck pro Monat',
-  '50 AutoFinder-Suchen pro Monat',
-  '100 KI-Chat-Nachrichten pro Monat',
+  `${KONTINGENT.plusKaufchecks} KaufChecks pro Monat`,
+  `${KONTINGENT.plusVerkaufschecks} VerkaufsCheck pro Monat`,
+  `${KONTINGENT.autofinderPlus} AutoFinder-Suchen pro Monat`,
+  `${KONTINGENT.chatPlus} KI-Chat-Nachrichten pro Monat`,
   'Autokosten unbegrenzt',
 ]
 
@@ -207,7 +208,7 @@ export default function PricingView() {
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <PaidCard
             title="KaufCheck"
-            price="5,99 €"
+            price={PREIS.kaufcheck}
             intro="Entscheidungshilfe vor dem Fahrzeugkauf"
             features={KAUFCHECK_FEATURES}
             icon={<ShoppingCart size={22} />}
@@ -219,7 +220,7 @@ export default function PricingView() {
           />
           <PaidCard
             title="VerkaufsCheck"
-            price="8,99 €"
+            price={PREIS.verkaufscheck}
             intro="Orientierung und Vorbereitung für deinen Verkauf"
             features={VERKAUFSCHECK_FEATURES}
             icon={<TrendingUp size={22} />}
@@ -240,7 +241,7 @@ export default function PricingView() {
               <h2 className="text-xl font-bold tracking-[-0.02em] text-gray-900">ENFAL Plus</h2>
               <p className="text-sm text-gray-500 mt-1 mb-5">Für alle, die regelmäßig Autos prüfen</p>
               <div>
-                <span className="text-4xl font-bold tracking-[-0.04em] text-gray-900">16,99 €</span>
+                <span className="text-4xl font-bold tracking-[-0.04em] text-gray-900">{PREIS.plus}</span>
                 <span className="ml-2 text-sm text-gray-500">pro Monat</span>
               </div>
             </div>
@@ -259,7 +260,7 @@ export default function PricingView() {
                   Periodenende, nicht sofort — deshalb steht hier kein "jederzeit
                   sofort beendbar". */}
               <p className="text-xs text-gray-500 leading-relaxed mb-5">
-                16,99 € pro Monat. Verlängert sich automatisch um einen Monat, bis du kündigst.
+                {PREIS.plus} pro Monat. Verlängert sich automatisch um einen Monat, bis du kündigst.
                 Nach der Kündigung läuft Plus bis zum Ende des bezahlten Monats weiter.
                 Keine Mindestlaufzeit, keine Jahresbindung. Die Plus-Kontingente für KaufCheck und
                 VerkaufsCheck werden mit jedem Abrechnungszeitraum erneuert; nicht Genutztes wird

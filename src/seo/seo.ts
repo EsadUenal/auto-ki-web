@@ -1,3 +1,4 @@
+import { PREIS } from '../components/angebot.ts'
 /**
  * Zentrale SEO-Definition — EINE Quelle für
  *   - den Build-Prerender (statisches HTML je öffentlicher Route),
@@ -99,7 +100,7 @@ function brotkrumen(path: string, name: string) {
 
 const START_BESCHREIBUNG =
   'ENFAL hilft beim Finden, Vergleichen und Prüfen von Fahrzeugen: AutoFinder, '
-  + 'Autokosten-Rechner und KI-Chat kostenlos starten, KaufCheck ab 5,99 €.'
+  + `Autokosten-Rechner und KI-Chat kostenlos starten, KaufCheck ab ${PREIS.kaufcheck}.`
 
 export const PUBLIC_ROUTES: PublicRoute[] = [
   {
@@ -147,7 +148,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     title: 'Preise: KaufCheck, VerkaufsCheck und ENFAL Plus | ENFAL',
     description:
       'Kostenlos starten, einzelne Checks ohne Abo kaufen oder ENFAL Plus monatlich nutzen: '
-      + 'KaufCheck 5,99 €, VerkaufsCheck 8,99 €, ENFAL Plus 16,99 € pro Monat.',
+      + `KaufCheck ${PREIS.kaufcheck}, VerkaufsCheck ${PREIS.verkaufscheck}, ENFAL Plus ${PREIS.plus} pro Monat.`,
     jsonLd: [
       {
         ...webApp('ENFAL', '/', START_BESCHREIBUNG, false),

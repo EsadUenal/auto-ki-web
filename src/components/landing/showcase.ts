@@ -1,5 +1,6 @@
 import { berechne, type AutokostenForm } from '../autokosten/logic'
 import { HERO_KANDIDAT } from './heroFixture'
+import { KONTINGENT } from '../angebot'
 
 /**
  * Ein einziges Fahrzeug trägt die gesamte Scroll-Story: BMW 1er F40 118i.
@@ -129,8 +130,8 @@ export const SHOWCASE_WEITERE = [
 
 /** Was im Plus-Tarif monatlich enthalten ist (Pricing V1, unverändert). */
 export const PLUS_KONTINGENTE = [
-  { label: 'KaufChecks',        anzahl: 5,   einheit: 'pro Monat' },
-  { label: 'VerkaufsCheck',     anzahl: 1,   einheit: 'pro Monat' },
-  { label: 'AutoFinder-Suchen', anzahl: 50,  einheit: 'pro Monat' },
-  { label: 'KI-Chat',           anzahl: 100, einheit: 'Nachrichten' },
+  { label: 'KaufChecks',        anzahl: KONTINGENT.plusKaufchecks,     einheit: 'pro Monat' },
+  { label: 'VerkaufsCheck',     anzahl: KONTINGENT.plusVerkaufschecks, einheit: 'pro Monat' },
+  { label: 'AutoFinder-Suchen', anzahl: KONTINGENT.autofinderPlus,     einheit: 'pro Monat' },
+  { label: 'KI-Chat',           anzahl: KONTINGENT.chatPlus,           einheit: 'Nachrichten' },
 ] as const

@@ -8,6 +8,7 @@ import { PanelEntscheiden, PanelFinden, PanelPruefen, PanelVerstehen } from './S
 import { STORY_SCHRITTE } from './showcase'
 import { KAUFCHECK_ROUTE, AUTOFINDER_ROUTE, AUTOKOSTEN_ROUTE } from './links'
 import { FOKUS_RING } from './styles'
+import { PREIS } from '../angebot'
 
 /**
  * Die Scroll-Story: Finden, Verstehen, Prüfen, Entscheiden.
@@ -90,7 +91,7 @@ const TEXTE = [
     headline: 'Bevor du kaufst: prüf genauer hin.',
     text: 'Der KaufCheck nimmt das konkrete Fahrzeug auseinander. Motor, bekannte '
       + 'Schwachstellen der Baureihe, Wartungsbedarf und die Frage, wie belastbar die '
-      + 'Datenlage überhaupt ist. Für 5,99 € einmalig.',
+      + `Datenlage überhaupt ist. Für ${PREIS.kaufcheck} einmalig.`,
     cta: { label: 'KaufCheck starten', to: KAUFCHECK_ROUTE },
   },
   {
