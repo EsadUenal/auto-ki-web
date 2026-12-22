@@ -366,6 +366,9 @@ function StoryDesktop() {
 
 // ── Mobil/Tablet: gestapelte Abfolge ────────────────────────────────────────
 
+/** Index des Schritts, dessen Bühne auch mobil gezeigt wird („Prüfen“). */
+const MOBIL_BUEHNE = 2
+
 function StoryBlock({ i }: { i: number }) {
   const reduziert = useReducedMotion()
   const [ref, sichtbar] = useInView<HTMLDivElement>({ schwelle: 0.25 })
@@ -384,15 +387,20 @@ function StoryBlock({ i }: { i: number }) {
       <div
         ref={ref}
         data-story-block={STORY_SCHRITTE[i].id}
-        className="px-4 py-14 sm:px-6 sm:py-16"
+        className="px-4 py-10 sm:px-6 sm:py-14"
         style={{ backgroundColor: dunkel ? '#111014' : '#faf8f5' }}
         {...(dunkel ? { 'data-dark-section': '' } : {})}
       >
       <div className={`mx-auto max-w-2xl ${r.className}`} style={r.style}>
         <StoryText i={i} dunkelheit={dunkel ? 1 : 0} />
-        <div className="mt-8">
-          <Buehne i={i} aktiv={sichtbar} reduziert={reduziert} />
-        </div>
+        {/* Landingpage V2: Auf dem Telefon kostete jede der vier Bühnen fast eine Bildschirmhöhe
+            (zusammen rund 2,5). Mobil bleibt nur die Bühne „Prüfen“, der Kern des KaufChecks;
+            „Finden“ zeigt schon die Hero-Demo. Der Desktop behält alle vier Bühnen. */}
+        {i === MOBIL_BUEHNE && (
+          <div className="mt-6">
+            <Buehne i={i} aktiv={sichtbar} reduziert={reduziert} />
+          </div>
+        )}
         </div>
       </div>
     </>

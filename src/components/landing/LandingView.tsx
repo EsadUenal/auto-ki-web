@@ -9,10 +9,10 @@ import LandingFooter from './LandingFooter'
 import HeroDemo from './HeroDemo'
 import StoryStage from './StoryStage'
 import PlusStage from './PlusStage'
-import { reveal, useInView, useReducedMotion, useSequenz } from './motion'
+import { reveal, useInView, useReducedMotion } from './motion'
 import { SHOWCASE_FAHRZEUG } from './showcase'
 import {
-  AUTOFINDER_ROUTE, AUTOKOSTEN_ROUTE, CHAT_ROUTE,
+  AUTOFINDER_ROUTE, AUTOKOSTEN_ROUTE, CHAT_ROUTE, KAUFCHECK_ROUTE,
   PRICING_ROUTE, REGISTER_ROUTE, VERKAUFSCHECK_ROUTE,
 } from './links'
 import { FOKUS_RING } from './styles'
@@ -176,61 +176,6 @@ function FaqEintrag({ frage, antwort }: { frage: string; antwort: string }) {
   )
 }
 
-// ── VerkaufsCheck-Ablauf ────────────────────────────────────────────────────
-
-const VERKAUF_SCHRITTE = [
-  { titel: 'Fahrzeugdaten', text: 'Modell, Baujahr, Laufleistung, Zustand' },
-  { titel: 'Analyse', text: 'Zustandsbewertung und Einordnung der Baureihe' },
-  { titel: 'Preisorientierung', text: 'sofern die Datenlage sie trägt' },
-  { titel: 'Verkaufsstrategie', text: 'inklusive Prüfung deines Inseratstexts' },
-]
-
-function VerkaufsAblauf() {
-  const reduziert = useReducedMotion()
-  const [ref, sichtbar] = useInView<HTMLDivElement>({ schwelle: 0.3 })
-  const frei = useSequenz(VERKAUF_SCHRITTE.length, sichtbar, reduziert, 240)
-
-  return (
-    <div ref={ref} data-verkauf-ablauf>
-      <ol className="relative space-y-0">
-        {VERKAUF_SCHRITTE.map((s, i) => (
-          <li key={s.titel} className="relative flex gap-5 pb-8 last:pb-0">
-            {/* Verbindungslinie */}
-            {i < VERKAUF_SCHRITTE.length - 1 && (
-              <span aria-hidden="true" className="absolute left-[15px] top-9 h-full w-px bg-[#e6ded2]">
-                <span
-                  className="block w-px bg-orange-400 transition-all duration-700 ease-out"
-                  style={{ height: frei > i ? '100%' : '0%' }}
-                />
-              </span>
-            )}
-            <span
-              className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-all duration-500"
-              style={{
-                borderColor: frei > i ? '#f97316' : '#e6ded2',
-                backgroundColor: frei > i ? '#f97316' : '#ffffff',
-                color: frei > i ? '#ffffff' : '#9ca3af',
-              }}
-            >
-              {i + 1}
-            </span>
-            <div
-              className="pt-1 transition-all duration-500 ease-out"
-              style={reduziert ? undefined : {
-                opacity: frei > i ? 1 : 0.25,
-                transform: frei > i ? 'none' : 'translateX(10px)',
-              }}
-            >
-              <p className="text-[15px] font-bold tracking-tight text-gray-900">{s.titel}</p>
-              <p className="mt-0.5 text-sm text-gray-600">{s.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
-
 // ── Seite ───────────────────────────────────────────────────────────────────
 
 export default function LandingView() {
@@ -287,13 +232,13 @@ export default function LandingView() {
                 </span>
 
                 <h1 className="mt-6 text-[2.3rem] leading-[1.06] sm:text-[3.4rem] sm:leading-[1.04] font-bold tracking-[-0.045em] text-gray-900">
-                  Finde das Auto,{' '}
-                  <span className="text-orange-500">das wirklich zu dir passt.</span>
+                  Gebrauchtwagen finden, prüfen und verkaufen.{' '}
+                  <span className="text-orange-500">Mit Daten statt Bauchgefühl.</span>
                 </h1>
 
                 <p className="mt-6 max-w-xl text-base sm:text-lg leading-relaxed text-gray-600">
-                  ENFAL hilft dir beim Finden, Vergleichen und Prüfen von Fahrzeugen. Von der
-                  ersten Suche bis zur Kaufentscheidung.
+                  Der AutoFinder schlägt passende Modelle vor. Der KaufCheck prüft ein konkretes
+                  Fahrzeug vor dem Kauf. Der VerkaufsCheck bereitet deinen Verkauf vor.
                 </p>
 
                 <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -305,7 +250,10 @@ export default function LandingView() {
                 </div>
 
                 <p className="mt-4 text-[13px] text-gray-500">
-                  1 Suche kostenlos testen, ganz ohne Konto.
+                  1 Suche kostenlos testen, ganz ohne Konto.{' '}
+                  <a href="#preise" className={`rounded font-semibold text-gray-700 underline underline-offset-2 hover:text-gray-900 ${FOKUS_RING}`}>
+                    Preise ansehen
+                  </a>
                 </p>
               </div>
 
@@ -316,149 +264,93 @@ export default function LandingView() {
           </div>
         </div>
 
-        {/* ── Kostenlose Werkzeuge ─────────────────────────────────────── */}
-        <Abschnitt id="produkte">
+        {/* ── Drei Werkzeuge, drei Fragen ──────────────────────────────── */}
+        <Abschnitt id="produkte" className="!pb-12 sm:!pb-16">
           <Reveal>
             <Ueberschrift
-              eyebrow="Kostenlos starten"
-              titel="Drei Werkzeuge, die sofort nutzbar sind"
-              text="Ohne Zahlungsdaten. Du entscheidest später, ob du einen Check kaufst."
+              eyebrow="Was ENFAL macht"
+              titel="Drei Werkzeuge für drei Fragen"
+              text="Jedes Werkzeug beantwortet eine eigene Frage. Starten kannst du kostenlos; bezahlt wird nur ein Check."
             />
           </Reveal>
 
-          {/* Bewusst offene Spalten statt drei umrandeter Kästen. */}
-          <div className="mt-14 grid gap-x-10 gap-y-12 md:grid-cols-3">
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
             {[
               {
                 icon: <Search size={20} aria-hidden="true" />, farbe: 'text-orange-600 bg-orange-50',
-                titel: 'AutoFinder', to: AUTOFINDER_ROUTE, cta: 'AutoFinder öffnen',
+                frage: 'Welches Auto passt zu mir?', titel: 'AutoFinder', to: AUTOFINDER_ROUTE, cta: 'AutoFinder öffnen',
                 text: 'Beschreibe Budget, Nutzung und was dir wichtig ist. ENFAL schlägt passende Baureihen vor und begründet jeden Vorschlag.',
+                preis: 'Kostenlos', zusatz: '',
                 punkte: [`${KONTINGENT.autofinderDemoProTag} Demo-Suche pro Tag ohne Konto`, `${KONTINGENT.autofinderFree} Suchen pro Monat mit kostenlosem Konto`],
               },
               {
-                icon: <Calculator size={20} aria-hidden="true" />, farbe: 'text-emerald-600 bg-emerald-50',
-                titel: 'Autokosten-Rechner', to: AUTOKOSTEN_ROUTE, cta: 'Autokosten berechnen',
-                text: 'Was ein Fahrzeug im Jahr wirklich kostet: Kraftstoff, Versicherung, Steuer, Wartung und Wertverlust in einer nachvollziehbaren Rechnung.',
-                punkte: ['Unbegrenzt kostenlos', 'Ohne Konto nutzbar'],
+                icon: <ShieldCheck size={20} aria-hidden="true" />, farbe: 'text-gray-800 bg-[#f4f0ea]',
+                frage: 'Taugt dieses Fahrzeug?', titel: 'KaufCheck', to: KAUFCHECK_ROUTE, cta: 'KaufCheck starten',
+                text: 'Prüft ein konkretes Inserat: Motor und Variante, bekannte Schwachstellen der Baureihe, Wartung, Rückrufe und wie belastbar die Datenlage ist.',
+                preis: PREIS.kaufcheck, zusatz: 'einmalig pro Check',
+                punkte: ['Fragen an den Verkäufer und Prüfpunkte für die Besichtigung', 'Mit Konto, Guthaben verfällt nicht'],
               },
               {
-                icon: <MessageSquare size={20} aria-hidden="true" />, farbe: 'text-blue-600 bg-blue-50',
-                titel: 'KI-Chat', to: CHAT_ROUTE, cta: 'Chat öffnen',
-                text: 'Fragen zu Modellen, Motoren, Wartung oder einem konkreten Inserat, in normaler Sprache und mit Bezug auf deine Fahrzeugdaten.',
-                punkte: [`${KONTINGENT.chatFree} Nachrichten pro Monat im kostenlosen Konto`, `${KONTINGENT.chatPlus} Nachrichten pro Monat mit ENFAL Plus`],
+                icon: <TrendingUp size={20} aria-hidden="true" />, farbe: 'text-blue-600 bg-blue-50',
+                frage: 'Wie verkaufe ich gut?', titel: 'VerkaufsCheck', to: VERKAUFSCHECK_ROUTE, cta: 'VerkaufsCheck starten',
+                text: 'Bereitet deinen Verkauf vor: was Käufer wissen wollen, welche Unterlagen helfen und wie du dein Fahrzeug beschreibst.',
+                preis: PREIS.verkaufscheck, zusatz: 'einmalig pro Check',
+                punkte: ['Grobe KI-Preisschätzung, keine externen Vergleichsinserate', 'Mit Konto, Guthaben verfällt nicht'],
               },
             ].map((w, i) => (
-              <Reveal key={w.titel} verzoegerung={i * 110}>
-                <article className="border-t border-[#e6ded2] pt-7">
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${w.farbe}`}>
-                    {w.icon}
+              <Reveal key={w.titel} verzoegerung={i * 90}>
+                <article className="flex h-full flex-col rounded-2xl border border-[#e6ded2] bg-white p-6 shadow-[0_16px_36px_-28px_rgba(40,25,10,0.35)]">
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${w.farbe}`}>{w.icon}</span>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">{w.frage}</p>
                   </div>
-                  <h3 className="mt-5 text-xl font-bold tracking-tight text-gray-900">{w.titel}</h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-gray-600">{w.text}</p>
-                  <ul className="mt-5 space-y-2.5">
+                  <h3 className="mt-4 text-xl font-bold tracking-tight text-gray-900">{w.titel}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600">{w.text}</p>
+                  <ul className="mt-4 space-y-2">
                     {w.punkte.map((p) => <Merkmal key={p}>{p}</Merkmal>)}
                   </ul>
-                  <Link to={w.to}
-                    className={`mt-6 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-orange-600 hover:text-orange-700 ${FOKUS_RING}`}>
-                    {w.cta}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
+                  <div className="mt-auto pt-6">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <span className="text-2xl font-bold tracking-[-0.03em] text-gray-900">{w.preis}</span>
+                      {w.zusatz && <span className="pb-0.5 text-xs font-medium text-gray-500">{w.zusatz}</span>}
+                    </div>
+                    <Link to={w.to}
+                      className={`mt-4 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-orange-600 hover:text-orange-700 ${FOKUS_RING}`}>
+                      {w.cta}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </div>
                 </article>
               </Reveal>
             ))}
           </div>
-        </Abschnitt>
 
-        {/* ── Die Story: Finden → Verstehen → Prüfen → Entscheiden ──────── */}
-        <StoryStage />
-
-        {/* ── VerkaufsCheck ────────────────────────────────────────────── */}
-        <Abschnitt>
-          <div className="grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-16">
-            <Reveal>
-              <Ueberschrift
-                eyebrow="Die andere Richtung"
-                titel="Und wenn du verkaufen willst?"
-                text="Der VerkaufsCheck dreht dieselbe Analyse um: Was ist dein Fahrzeug wert, was solltest du vorher wissen, und wie beschreibst du es so, dass Käufer es ernst nehmen."
-              />
-              <div className="mt-8 flex flex-wrap items-end gap-2.5">
-                <span className="text-4xl font-bold tracking-[-0.04em] text-gray-900">{PREIS.verkaufscheck}</span>
-                <span className="pb-1 text-sm font-medium text-gray-500">einmalig pro Check</span>
-              </div>
-              <p className="mt-3 text-sm text-gray-500">Gekauftes Guthaben verfällt nicht.</p>
-              <div className="mt-8">
-                <SekundaerCTA to={VERKAUFSCHECK_ROUTE}>
-                  <TrendingUp size={16} aria-hidden="true" />
-                  VerkaufsCheck starten
-                </SekundaerCTA>
-              </div>
-            </Reveal>
-
-            <Reveal verzoegerung={120}>
-              <VerkaufsAblauf />
-            </Reveal>
-          </div>
-        </Abschnitt>
-
-        {/* ── ENFAL Plus ────────────────────────────────────────────────── */}
-        <PlusStage />
-
-        {/* ── Warum ENFAL: drei Prinzipien ──────────────────────────────── */}
-        <Abschnitt>
-          <Reveal>
-            <Ueberschrift
-              eyebrow="Warum ENFAL"
-              titel="Drei Dinge, die den Unterschied machen"
-            />
-          </Reveal>
-
-          <div className="mt-14 space-y-14">
+          {/* Außerdem kostenlos: kompakt, damit die drei Hauptfragen vorn bleiben. */}
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {[
               {
-                nr: '01', icon: <Database size={20} aria-hidden="true" />,
-                titel: 'Struktur statt Datenchaos',
-                text: 'Baureihen, Generationen und Motorvarianten liegen als gepflegte Datenbasis vor, '
-                  + 'nicht als Suchergebnis. Deshalb weiß ENFAL, dass ein 118i etwas anderes ist als ein '
-                  + '120i, und behandelt ihn auch so.',
-                beleg: `${k.marke} ${k.modell} ${k.generation} · ${k.motor} · ${k.leistung_ps} PS`,
+                icon: <Calculator size={18} aria-hidden="true" />, titel: 'Autokosten-Rechner', to: AUTOKOSTEN_ROUTE, cta: 'Autokosten berechnen',
+                text: 'Kraftstoff, Versicherung, Steuer, Wartung und Wertverlust in einer nachvollziehbaren Rechnung.',
+                punkte: ['Unbegrenzt kostenlos', 'Ohne Konto nutzbar'],
               },
               {
-                nr: '02', icon: <ShieldCheck size={20} aria-hidden="true" />,
-                titel: 'Transparente Datenqualität',
-                text: 'Jede Analyse sagt dazu, worauf sie beruht. Wo die Grundlage für eine belastbare '
-                  + 'Aussage nicht reicht, steht das da. Eine Zahl, die gut aussieht und nichts wert ist, hilft niemandem.',
-                beleg: 'Datenlage hoch · Quellen ausgewiesen',
+                icon: <MessageSquare size={18} aria-hidden="true" />, titel: 'KI-Chat', to: CHAT_ROUTE, cta: 'Chat öffnen',
+                text: 'Fragen zu Modellen, Motoren, Wartung oder einem konkreten Inserat, mit Bezug auf deine Fahrzeugdaten.',
+                punkte: [`${KONTINGENT.chatFree} Nachrichten pro Monat im kostenlosen Konto`, `${KONTINGENT.chatPlus} Nachrichten pro Monat mit ENFAL Plus`],
               },
-              {
-                nr: '03', icon: <Layers size={20} aria-hidden="true" />,
-                titel: 'Vom Finden bis zum Prüfen',
-                text: 'Suchen, rechnen, prüfen und nachfragen greifen ineinander. Das gefundene Fahrzeug '
-                  + 'wandert ohne Abtippen in den KaufCheck.',
-                beleg: 'AutoFinder → KaufCheck',
-              },
-            ].map((p, i) => (
-              <Reveal key={p.nr} verzoegerung={i * 90}>
-                <article className="grid gap-6 border-t border-[#e6ded2] pt-8 md:grid-cols-[auto_1fr_auto] md:items-start md:gap-10">
-                  <div className="flex items-center gap-4">
-                    <span className="text-[42px] font-bold leading-none tracking-[-0.05em] text-[#e6ded2]">
-                      {p.nr}
-                    </span>
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f4f0ea] text-gray-700 md:hidden">
-                      {p.icon}
-                    </span>
-                  </div>
-                  <div className="max-w-2xl">
-                    <h3 className="text-2xl font-bold tracking-[-0.03em] text-gray-900">{p.titel}</h3>
-                    <p className="mt-3 text-[15px] leading-relaxed text-gray-600">{p.text}</p>
-                    <p className="mt-4 inline-block rounded-lg bg-[#f4f0ea] px-3 py-1.5 font-mono text-xs text-gray-500">
-                      {p.beleg}
-                    </p>
-                  </div>
-                  <span className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-[#f4f0ea] text-gray-700 md:flex">
-                    {p.icon}
-                  </span>
-                </article>
-              </Reveal>
+            ].map((w) => (
+              <article key={w.titel} className="flex flex-col gap-3 rounded-2xl border border-[#ece7e0] bg-[#fbf9f6] p-5 sm:flex-row sm:items-start">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-gray-700">{w.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-bold text-gray-900">{w.titel} <span className="ml-1 text-xs font-semibold text-emerald-700">kostenlos</span></h3>
+                  <p className="mt-1 text-sm leading-relaxed text-gray-600">{w.text}</p>
+                  <p className="mt-2 text-xs text-gray-500">{w.punkte.join(' · ')}</p>
+                  <Link to={w.to} className={`mt-3 inline-flex items-center gap-1.5 rounded text-sm font-semibold text-orange-600 hover:text-orange-700 ${FOKUS_RING}`}>
+                    {w.cta}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
             ))}
           </div>
         </Abschnitt>
@@ -519,6 +411,63 @@ export default function LandingView() {
             </div>
           </Abschnitt>
         </div>
+
+        {/* ── Die Story: Finden → Verstehen → Prüfen → Entscheiden ──────── */}
+        <StoryStage />
+
+        {/* ── ENFAL Plus ────────────────────────────────────────────────── */}
+        <PlusStage />
+
+        {/* ── Warum ENFAL: drei Prinzipien ──────────────────────────────── */}
+        <Abschnitt>
+          <Reveal>
+            <Ueberschrift
+              eyebrow="Warum ENFAL"
+              titel="Drei Dinge, die den Unterschied machen"
+            />
+          </Reveal>
+
+          <div className="mt-10 grid gap-8 md:grid-cols-3">
+            {[
+              {
+                nr: '01', icon: <Database size={20} aria-hidden="true" />,
+                titel: 'Struktur statt Datenchaos',
+                text: 'Baureihen, Generationen und Motorvarianten liegen als gepflegte Datenbasis vor, '
+                  + 'nicht als Suchergebnis. Deshalb weiß ENFAL, dass ein 118i etwas anderes ist als ein '
+                  + '120i, und behandelt ihn auch so.',
+                beleg: `${k.marke} ${k.modell} ${k.generation} · ${k.motor} · ${k.leistung_ps} PS`,
+              },
+              {
+                nr: '02', icon: <ShieldCheck size={20} aria-hidden="true" />,
+                titel: 'Transparente Datenqualität',
+                text: 'Jede Analyse sagt dazu, worauf sie beruht. Wo die Grundlage für eine belastbare '
+                  + 'Aussage nicht reicht, steht das da. Eine Zahl, die gut aussieht und nichts wert ist, hilft niemandem.',
+                beleg: 'Datenlage hoch · Quellen ausgewiesen',
+              },
+              {
+                nr: '03', icon: <Layers size={20} aria-hidden="true" />,
+                titel: 'Vom Finden bis zum Prüfen',
+                text: 'Suchen, rechnen, prüfen und nachfragen greifen ineinander. Das gefundene Fahrzeug '
+                  + 'wandert ohne Abtippen in den KaufCheck.',
+                beleg: 'AutoFinder → KaufCheck',
+              },
+            ].map((p, i) => (
+              <Reveal key={p.nr} verzoegerung={i * 90}>
+                <article className="h-full border-t border-[#e6ded2] pt-6">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl font-bold leading-none tracking-[-0.05em] text-[#d9d0c3]">{p.nr}</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f4f0ea] text-gray-700">{p.icon}</span>
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold tracking-[-0.02em] text-gray-900">{p.titel}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600">{p.text}</p>
+                  <p className="mt-3 inline-block rounded-lg bg-[#f4f0ea] px-2.5 py-1 font-mono text-[11px] text-gray-500">
+                    {p.beleg}
+                  </p>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        </Abschnitt>
 
         {/* ── FAQ ──────────────────────────────────────────────────────── */}
         <Abschnitt id="faq">

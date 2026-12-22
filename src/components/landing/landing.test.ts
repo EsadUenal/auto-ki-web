@@ -160,7 +160,8 @@ test('G: KaufCheck kostet 5,99 € einmalig', () => {
 })
 
 test('H: VerkaufsCheck kostet 8,99 € einmalig', () => {
-  assert.match(view, /\{PREIS\.verkaufscheck\}<\/span>/)
+  // V2: Preis steht in der VerkaufsCheck-Produktkarte (mit „einmalig pro Check“) und im Preisabschnitt.
+  assert.match(view, /titel: 'VerkaufsCheck', to: VERKAUFSCHECK_ROUTE[\s\S]{0,400}preis: PREIS\.verkaufscheck, zusatz: 'einmalig pro Check'/)
   assert.match(view, /preis: PREIS\.verkaufscheck, zusatz: 'einmalig'/)
   assert.equal(PREIS.verkaufscheck, '8,99 €')
   assert.match(view, /einmalig pro Check/)
@@ -575,12 +576,13 @@ test('SEO: Inhalte werden nicht durch Animation aus dem DOM entfernt', () => {
 })
 
 test('SEO: die tragenden Texte stehen als echter Fliesstext in der Seite', () => {
-  assert.match(view, /Finde das Auto,/)
+  assert.match(view, /Gebrauchtwagen finden, prüfen und verkaufen\./)
+  assert.match(view, /Drei Werkzeuge für drei Fragen/)
   assert.match(storyStage, /Nicht irgendein Auto\. Das passende\./)
   assert.match(storyStage, /Der Kaufpreis ist nicht die ganze Wahrheit\./)
   assert.match(storyStage, /Bevor du kaufst: prüf genauer hin\./)
   assert.match(storyStage, /Mehr Informationen\. Weniger Bauchgefühl\./)
-  assert.match(view, /Und wenn du verkaufen willst\?/)
+  assert.match(view, /frage: 'Wie verkaufe ich gut\?', titel: 'VerkaufsCheck'/)
   assert.match(view, /Dein nächstes Auto beginnt mit einer besseren Entscheidung\./)
 })
 
@@ -754,4 +756,31 @@ test('L3: angebot.ts ist reine Daten: keine Importe, kein Netz, keine Logik', ()
   const quelle = readFileSync(join(here, '../angebot.ts'), 'utf8')
   assert.doesNotMatch(quelle, /^import /m)
   assert.doesNotMatch(quelle, /fetch|XMLHttpRequest|EventSource|WebSocket|function /)
+})
+
+// ── Landingpage V2: Struktur und Produktaussagen ─────────────────────────────
+test('V2: drei Hauptwerkzeuge sind mit eigener Frage, eigenem Preis und eigener Route unterschieden', () => {
+  assert.match(view, /frage: 'Welches Auto passt zu mir\?', titel: 'AutoFinder', to: AUTOFINDER_ROUTE/)
+  assert.match(view, /frage: 'Taugt dieses Fahrzeug\?', titel: 'KaufCheck', to: KAUFCHECK_ROUTE/)
+  assert.match(view, /frage: 'Wie verkaufe ich gut\?', titel: 'VerkaufsCheck', to: VERKAUFSCHECK_ROUTE/)
+  assert.match(view, /preis: PREIS\.kaufcheck, zusatz: 'einmalig pro Check'/)
+})
+
+test('V2: Preise stehen vor der Story und sind aus der ersten Ansicht per Sprunglink erreichbar', () => {
+  const v = ohneKommentare(view)
+  assert.ok(v.indexOf('<Abschnitt id="preise">') < v.indexOf('<StoryStage />'), 'Preisabschnitt vor der Story')
+  assert.ok(v.indexOf('id="produkte"') < v.indexOf('<Abschnitt id="preise">'), 'Produkte vor den Preisen')
+  assert.match(v, /<a href="#preise"[\s\S]{0,200}Preise ansehen/)
+})
+
+test('V2: VerkaufsCheck verspricht keine Wertermittlung, nur die grobe KI-Schätzung ohne Vergleichsinserate', () => {
+  assert.doesNotMatch(ohneKommentare(alles), /Was ist dein Fahrzeug wert/)
+  assert.match(view, /Grobe KI-Preisschätzung, keine externen Vergleichsinserate/)
+})
+
+test('V2: mobile Story zeigt nur die Bühne „Prüfen“, der Desktop alle vier', () => {
+  assert.match(storyStage, /const MOBIL_BUEHNE = 2/)
+  assert.match(storyStage, /\{i === MOBIL_BUEHNE && \(/)
+  // Desktop rendert weiterhin für jeden Schritt eine Bühne.
+  assert.match(storyStage, /<Buehne i=\{i\} aktiv=\{anteil > 0\.35\} reduziert=\{reduziert\} \/>/)
 })
