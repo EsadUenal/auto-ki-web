@@ -29,7 +29,7 @@ const fixture = lies('heroFixture.ts')
 const showcase = lies('showcase.ts')
 const motion = lies('motion.ts')
 const heroDemo = lies('HeroDemo.tsx')
-const storyStage = lies('StoryStage.tsx')
+const ablauf = lies('AblaufKarten.tsx')
 const storyPanels = lies('StoryPanels.tsx')
 const plusStage = lies('PlusStage.tsx')
 const styles = lies('styles.ts')
@@ -47,7 +47,7 @@ const appTsx = readFileSync(join(here, '..', '..', 'App.tsx'), 'utf8')
  */
 const DATEIEN = [
   view, header, footer, links, fixture, showcase,
-  motion, heroDemo, storyStage, storyPanels, plusStage, styles,
+  motion, heroDemo, ablauf, storyPanels, plusStage, styles,
   identitaet, untergrund,
 ]
 const alles = DATEIEN.join('\n')
@@ -176,13 +176,8 @@ test('I: ENFAL Plus kostet 16,99 € pro Monat', () => {
 // ── J/K/L/M) Plus-Kontingente ───────────────────────────────────────────────
 
 test('J/K/L/M: Plus nennt 5 KaufChecks, 1 VerkaufsCheck, 50 AutoFinder, 100 Chat', () => {
-  // Die Zahlen stehen zentral in showcase.ts und werden von PlusStage gerendert.
-  assert.match(showcase, /label: 'KaufChecks',\s+anzahl: KONTINGENT\.plusKaufchecks,/)
-  assert.match(showcase, /label: 'VerkaufsCheck',\s+anzahl: KONTINGENT\.plusVerkaufschecks,/)
-  assert.match(showcase, /label: 'AutoFinder-Suchen', anzahl: KONTINGENT\.autofinderPlus,/)
-  assert.match(showcase, /label: 'KI-Chat',\s+anzahl: KONTINGENT\.chatPlus,/)
+  // Entscheidung 7: die Plus-Kontingente stehen genau einmal, im Preisvergleich.
   assert.deepEqual([KONTINGENT.plusKaufchecks, KONTINGENT.plusVerkaufschecks, KONTINGENT.autofinderPlus, KONTINGENT.chatPlus], [5, 1, 50, 100])
-  // und zusätzlich ausgeschrieben im Preisvergleich
   assert.match(view, /\$\{KONTINGENT\.plusKaufchecks\} KaufChecks \/ Monat/)
   assert.match(view, /\$\{KONTINGENT\.plusVerkaufschecks\} VerkaufsCheck \/ Monat/)
   assert.match(view, /\$\{KONTINGENT\.autofinderPlus\} AutoFinder-Suchen \/ Monat/)
@@ -202,22 +197,21 @@ test('Plus: monatlich kündbar ohne unhaltbares "sofort"-Versprechen', () => {
   assert.doesNotMatch(codeAlles, /jederzeit sofort (kündbar|beendbar)/)
 })
 
-test('Plus: die Ringe zeigen den enthaltenen Umfang, keine erfundene Nutzung', () => {
-  // Voller Ring = enthaltenes Kontingent. Ein teilgefüllter Ring wäre ein
-  // Verbrauchsstand, den es ohne Login gar nicht geben kann.
-  assert.match(plusStage, /strokeDashoffset=\{aktiv \|\| reduziert \? 0 : UMFANG\}/)
-  // Der Ring laeuft immer auf VOLL — er zeigt den enthaltenen Umfang.
+test('Plus: wiederholt weder Preis noch Kontingente und zeigt keine erfundene Nutzung', () => {
+  // Entscheidung 7: Preis und Kontingente stehen direkt darüber in der
+  // Preisübersicht. Der Plus-Abschnitt sagt nur noch, für wen Plus ist und
+  // welche Regeln gelten.
   const code = ohneKommentare(plusStage)
-  // Die angezeigte Zahl ist der ENTHALTENE Umfang aus der Tarifkonstante —
-  // nicht ein Restwert. (Eine Bruchsuche waere hier untauglich: Tailwind
-  // schreibt Deckkraft als "orange-500/15".)
-  assert.match(code, /const wert = useZaehler\(anzahl,/)
-  assert.match(code, /\{Math\.round\(wert\)\}/)
-  assert.match(code, /anzahl=\{p\.anzahl\}/)
-  assert.match(showcase, /export const PLUS_KONTINGENTE/)
+  assert.doesNotMatch(code, /KONTINGENT|PREIS\.|PLUS_KONTINGENTE|useZaehler/)
+  assert.doesNotMatch(showcase, /PLUS_KONTINGENTE/)
+  // keine Verbrauchsanzeige und keine Datenquelle, aus der ein Verbrauch stammen könnte
   assert.doesNotMatch(code, /verbleibend|genutzt_|usage|kontingent_rest/i)
-  // und keine Datenquelle, aus der ein Verbrauch ueberhaupt stammen koennte
   assert.doesNotMatch(code, /useAuth|apiPayments|entitlement/i)
+  // Plus folgt direkt auf die Preisübersicht.
+  const v = ohneKommentare(view)
+  const nachPreisen = v.slice(v.indexOf('<Abschnitt id="preise">'))
+  assert.ok(nachPreisen.indexOf('<PlusStage />') > 0, 'Plus fehlt nach den Preisen')
+  assert.ok(nachPreisen.indexOf('<PlusStage />') < nachPreisen.indexOf('<AblaufKarten />'), 'Plus nicht direkt nach den Preisen')
 })
 
 // ── N/O) Alte Preise ────────────────────────────────────────────────────────
@@ -384,70 +378,89 @@ test('Motion: die Seite bringt sichtbare Bewegung mit', () => {
   assert.match(heroDemo, /usePhasen\(/)
   assert.match(storyPanels, /useZaehler\(/)
   assert.match(storyPanels, /useSequenz\(/)
-  assert.match(plusStage, /useZaehler\(/)
+  assert.match(ablauf, /useInView</)
   assert.match(view, /useInView</)
   assert.match(header, /useDunkelDarunter\(\)/)
   // kein toter Hook: der frühere Fortschrittsrechner ist mit den
   // Schritt-Markern überflüssig geworden und wurde entfernt.
   assert.doesNotMatch(motion, /useScrollFortschritt/)
+  // ebenso der Fortschrittsrechner der früheren Scroll-Story (Entscheidung 7)
+  assert.doesNotMatch(motion, /useStoryFortschritt/)
 })
 
-test('Motion: die Sticky-Story hat vier Schritte und eine Scrollstrecke', () => {
-  assert.match(showcase, /STORY_SCHRITTE = \[/)
-  for (const s of ['finden', 'verstehen', 'pruefen', 'entscheiden']) {
-    assert.match(showcase, new RegExp(`id: '${s}'`), `Story-Schritt fehlt: ${s}`)
+test('Ablauf: vier Karten Finden, Verstehen, Prüfen, Entscheiden mit ihren Werkzeugen', () => {
+  // Entscheidung 7 vom 22.12.2026: kompakte Karten statt Scroll-Story.
+  const erwartet = [
+    ['finden', 'Finden', 'AutoFinder', 'PanelFinden'],
+    ['verstehen', 'Verstehen', 'Autokosten', 'PanelVerstehen'],
+    ['pruefen', 'Prüfen', 'KaufCheck', 'PanelPruefen'],
+    ['entscheiden', 'Entscheiden', 'Ergebnis', 'PanelEntscheiden'],
+  ]
+  let letzte = -1
+  for (const [id, schritt, produkt, panel] of erwartet) {
+    const re = new RegExp(`id: '${id}', schritt: '${schritt}', produkt: '${produkt}'[\\s\\S]{0,600}Panel: ${panel},`)
+    const m = ablauf.match(re)
+    assert.ok(m, `Karte fehlt oder falsch belegt: ${schritt}`)
+    assert.ok(m!.index! > letzte, `Reihenfolge stimmt nicht bei ${schritt}`)
+    letzte = m!.index!
   }
-  assert.match(storyStage, /className="sticky top-0/)
-  // Marker je Schritt: Sprungziele der Navigation und nachvollziehbare
-  // Aufteilung der Spur.
-  assert.match(storyStage, /data-schritt-marker=\{i\}/)
-  assert.match(storyStage, /top: `\$\{i \* SCHRITT_VH\}vh`/)
-  // Die Spur ist so lang wie noetig: SCHRITT_VH je Schritt plus die eine
-  // Bildschirmhoehe, die die klebende Buehne selbst einnimmt.
-  assert.match(storyStage, /height: `\$\{anzahl \* SCHRITT_VH \+ 100\}vh`/)
-  assert.match(storyStage, /aria-current=\{Math\.round\(fortschritt\) === i \? 'step' : undefined\}/)
+  assert.match(view, /<AblaufKarten \/>/)
+  assert.match(ablauf, /<section id="ablauf"/)
+  assert.match(header, /href: '#ablauf'/)
 })
 
-test('Motion: der Hintergrund kippt DURCHGEHEND ins Dunkle, nicht an einer Kante', () => {
-  assert.match(storyStage, /function dunkelheitBei\(fortschritt: number\)/)
-  assert.match(storyStage, /klemme\(\(fortschritt - 1\.25\) \/ 0\.75\)/)
-  assert.match(storyStage, /backgroundColor: mischeFarbe\(HELL, DUNKEL, dunkelheit\)/)
-  // Kein Umschalten auf einen festen Farbwert mehr.
-  // Nur die Desktop-Buehne: die gestapelten Mobil-Bloecke duerfen sehr wohl
-  // eine feste Farbe je Abschnitt tragen, dort gibt es keine Interpolation.
-  const desktopTeil = storyStage.slice(
-    storyStage.indexOf('function StoryDesktop'), storyStage.indexOf('function StoryBlock'))
-  assert.doesNotMatch(desktopTeil, /backgroundColor: dunkel \? '#111014'/)
-  assert.match(motion, /export function mischeFarbe/)
-})
-
-test('Motion: die Story interpoliert kontinuierlich zwischen den Ebenen', () => {
-  // Der Fortschritt ist eine Kommazahl, kein Schritt-Index.
-  assert.match(storyStage, /useStoryFortschritt<HTMLDivElement>\(SCHRITT_VH, anzahl\)/)
-  assert.match(motion, /export function useStoryFortschritt/)
-  // Jede Ebene berechnet ihren Anteil aus dem Abstand zum Fortschritt …
-  // Asymmetrische Blende: die alte Ebene geht, BEVOR die neue kommt. Eine
-  // symmetrische haette auf halbem Weg beide bei 0,5 — zwei unlesbare Texte
-  // uebereinander.
-  assert.match(storyStage, /klemme\(\(0\.38 - d\) \/ 0\.16\)/)
-  assert.match(storyStage, /klemme\(\(0\.62 \+ d\) \/ 0\.16\)/)
-  // Rechnerischer Nachweis, dass nie zwei Ebenen gleichzeitig lesbar sind:
-  // die abtretende ist ab d = 0,38 weg, die auftretende erst ab d = 0,62 da.
-  const raus = (d: number) => Math.min(1, Math.max(0, (0.38 - d) / 0.16))
-  const rein = (d: number) => Math.min(1, Math.max(0, (0.62 + d) / 0.16))
-  for (let f = 0; f <= 1; f += 0.01) {
-    const beide = Math.min(raus(f), rein(f - 1))
-    assert.ok(beide < 0.16, `bei ${f.toFixed(2)} sind zwei Ebenen gleichzeitig sichtbar (${beide.toFixed(2)})`)
+test('Ablauf: natürliches Scrollen, nichts klebt und nichts hält an', () => {
+  // Gilt für alle Abschnitte unterhalb des Kopfs. Nur der Seitenkopf darf kleben.
+  const flaechen = { LandingView: view, AblaufKarten: ablauf, PlusStage: plusStage, StoryPanels: storyPanels, HeroDemo: heroDemo }
+  for (const [name, quelle] of Object.entries(flaechen)) {
+    const code = ohneKommentare(quelle)
+    assert.doesNotMatch(code, /\bsticky\b|position:\s*'sticky'/, `${name}: klebendes Element`)
+    assert.doesNotMatch(code, /h-screen|\d+\s*vh|\bvh`/, `${name}: Höhe an der Bildschirmhöhe (Scrollstrecke)`)
+    assert.doesNotMatch(code, /scrollTo\(|scrollY|addEventListener\('(scroll|wheel)'/, `${name}: greift ins Scrollen ein`)
+    assert.doesNotMatch(code, /Weiterscrollen|snap-mandatory|snap-y/, `${name}: erzwungene Zwischenschritte`)
   }
-  // … und bewegt sich dabei (Deckkraft, Verschiebung, Groesse).
-  assert.match(storyStage, /opacity: anteil/)
-  assert.match(storyStage, /translateY\(\$\{-d \* 68\}px\) scale\(/)
-  // Auch die Zaehler starten, bevor die Ebene ganz da ist.
-  assert.match(storyStage, /aktiv=\{anteil > 0\.35\}/)
-  // Die Fortschrittslinie laeuft mit, statt in vier Stufen zu springen.
-  assert.match(storyStage, /width: `\$\{\(fortschritt \/ \(anzahl - 1\)\) \* 100\}%`/)
-  // Und die Fuellung der Schrittbalken ebenso.
-  assert.match(storyStage, /const fuellung = klemme\(fortschritt - i \+ 1\)/)
+  assert.doesNotMatch(ohneKommentare(motion), /useStoryFortschritt|addEventListener\('scroll'/)
+})
+
+test('Ablauf: die Produktvorschauen sind verkleinert, nicht bedienbar und für Screenreader verborgen', () => {
+  const code = ohneKommentare(ablauf)
+  assert.match(code, /const VORSCHAU_BREITE = 520/)
+  assert.match(code, /transform: `scale\(\$\{skala\}\)`/)
+  assert.match(code, /Math\.min\(1, breite \/ VORSCHAU_BREITE\)/)
+  assert.match(code, /aria-hidden="true"\s+data-ablauf-vorschau/)
+  assert.match(code, /pointer-events-none origin-top-left select-none/)
+  // feste, kompakte Höhe statt der früheren Bühne über die halbe Bildschirmhöhe
+  assert.match(code, /h-32 min-w-0 overflow-hidden rounded-xl p-3 sm:h-40 lg:h-44/)
+  // Ohne min-w-0 bestimmt die 520 px breite Vorschau die Spaltenbreite (Telefon-Überlauf).
+  assert.match(code, /<li key=\{k\.id\} className=\{`min-w-0 /)
+  assert.match(code, /flex h-full min-w-0 flex-col/)
+  // In den Bühnen gibt es nichts Fokussierbares, das hinter aria-hidden verschwände.
+  assert.doesNotMatch(ohneKommentare(storyPanels), /<a |<Link|<button|tabIndex/)
+})
+
+test('Ablauf: eine Spalte auf dem Telefon, zwei auf dem Tablet, vier auf dem Desktop', () => {
+  assert.match(ablauf, /grid gap-4 sm:grid-cols-2 lg:grid-cols-4/)
+  assert.match(ablauf, /<ol className="mt-10 grid/)
+})
+
+test('Ablauf: der KaufCheck ist die einzige hervorgehobene Karte', () => {
+  const treffer = ablauf.match(/hervor: true/g) ?? []
+  assert.equal(treffer.length, 1)
+  assert.match(ablauf, /Panel: PanelPruefen, dunkel: true, hervor: true/)
+})
+
+test('Produkte: der KaufCheck ist als zentrales Produkt hervorgehoben und mobil zuerst', () => {
+  assert.match(view, /titel: 'KaufCheck', to: KAUFCHECK_ROUTE[\s\S]{0,700}hervor: true,/)
+  assert.equal((view.match(/hervor: true/g) ?? []).length, 2, 'KaufCheck-Karte und Plus-Preis')
+  assert.match(view, /className=\{w\.hervor \? 'order-first md:order-none' : ''\}/)
+  assert.match(view, /Kernstück von ENFAL/)
+  // Der Hero nennt den KaufCheck zuerst.
+  const hero = ohneKommentare(view).slice(ohneKommentare(view).indexOf('<h1'))
+  assert.ok(hero.indexOf('Der KaufCheck prüft') < hero.indexOf('Der AutoFinder'), 'KaufCheck nicht zuerst im Hero')
+})
+
+test('Copy: keine unbelegten Vergleichs- oder Neuheitsversprechen', () => {
+  assert.doesNotMatch(codeAlles, /zum ersten Mal|bis auf den Kilometer|Bestes Verhältnis|einzigartig|revolution/i)
 })
 
 test('Motion: bewegt werden nur transform und opacity', () => {
@@ -458,45 +471,19 @@ test('Motion: bewegt werden nur transform und opacity', () => {
   assert.match(codeMotion, /opacity:/)
 })
 
-test('Motion: der Fortschritt haengt NICHT an Scroll-Ereignissen', () => {
-  // Ein `scroll`-Listener waere naheliegend, aber nicht verlaesslich: in
-  // eingebetteten oder nicht sichtbaren Ansichten aendert sich scrollY, ohne
-  // dass ein Ereignis zugestellt wird. Die Story bliebe dann stehen. Genau das
-  // ist in einer frueheren Browser-Pruefung passiert.
-  const hook = ohneKommentare(motion).slice(
-    ohneKommentare(motion).indexOf('export function useStoryFortschritt'))
-  assert.doesNotMatch(hook, /addEventListener\('scroll'/)
-  assert.match(hook, /requestAnimationFrame\(messen\)/)
-  assert.match(hook, /new IntersectionObserver/)
-  assert.match(hook, /cancelAnimationFrame/)
+test('Motion: keine Bewegung haengt an Scroll-Ereignissen', () => {
+  // Ein `scroll`-Listener waere nicht verlaesslich und haelt die Seite
+  // auf Trab; Bewegung startet beim Sichtbarwerden (IntersectionObserver).
+  assert.doesNotMatch(codeAlles, /addEventListener\('scroll'/)
+  assert.match(codeMotion, /new IntersectionObserver/)
 })
 
-test('D: die vier Schritte sind auf dem Desktop anklickbar und fokussierbar', () => {
-  // Echte Schaltflaechen, keine klickbaren <div>: sonst ist der Bereich nur
-  // per langem Scrollen erreichbar und mit der Tastatur gar nicht.
-  assert.match(storyStage, /<button\s+type="button"\s+onClick=\{\(\) => springeZu\(i\)\}/)
-  assert.match(storyStage, /data-schritt-knopf=\{i\}/)
-  assert.match(storyStage, /aria-label=\{`Zum Schritt \$\{s\.label\}`\}/)
-  assert.match(storyStage, /\$\{FOKUS_RING\}/)
-  // Der Sprung rechnet mit derselben Schrittlaenge wie die Marker.
-  assert.match(storyStage, /window\.innerHeight \* \(SCHRITT_VH \/ 100\)/)
-  // und respektiert reduzierte Bewegung
-  assert.match(storyStage, /behavior: reduziert \? 'auto' : 'smooth'/)
-})
-
-test('Story: die Gesamtlaenge liegt im vereinbarten Rahmen', () => {
-  const treffer = storyStage.match(/const SCHRITT_VH = (\d+)/)
-  assert.ok(treffer, 'SCHRITT_VH nicht gefunden')
-  const vh = Number(treffer![1])
-  const gesamt = vh * 4
-  assert.ok(gesamt >= 180 && gesamt <= 220,
-    `Story-Gesamtlaenge ${gesamt}vh liegt ausserhalb von 180-220vh`)
-})
-
-test('Story: dezenter Einstiegshinweis, der wieder verschwindet', () => {
-  assert.match(storyStage, /Weiterscrollen/)
-  // Blendet weich aus, sobald die Bewegung erkennbar begonnen hat.
-  assert.match(storyStage, /opacity: klemme\(1 - fortschritt \/ 0\.6\)/)
+test('D: jede Ablauf-Karte hat einen fokussierbaren Link mit sichtbarem Fokus', () => {
+  // Echte Links statt klickbarer <div>: mit der Tastatur erreichbar.
+  assert.match(ablauf, /<Link\s+to=\{k\.cta\.to\}/)
+  assert.match(ablauf, /\$\{FOKUS_RING\}/)
+  assert.equal((ablauf.match(/cta: \{ label: '/g) ?? []).length, 4)
+  assert.match(ablauf, /cta: \{ label: 'KaufCheck starten', to: KAUFCHECK_ROUTE \}/)
 })
 
 test('G: der Header faerbt sich ueber dunklen Flaechen mit', () => {
@@ -514,14 +501,14 @@ test('G: der Header faerbt sich ueber dunklen Flaechen mit', () => {
 test('G: die dunklen Flaechen sind als solche ausgewiesen', () => {
   assert.match(plusStage, /data-dark-section=""/)
   assert.match(view, /data-dark-section=""/)
-  // Die Story-Buehne traegt die Markierung nur, wenn sie gerade dunkel ist.
-  assert.match(storyStage, /dunkel \? \{ 'data-dark-section': '' \} : \{\}/)
 })
 
-test('Motion: die Sticky-Story haengt an keinem Vorfahren mit overflow', () => {
+test('Motion: der klebende Seitenkopf haengt an keinem Vorfahren mit overflow', () => {
   // `overflow-x: hidden` zwingt `overflow-y` auf `auto`. Der Container wird
   // dadurch zum Scroll-Kontext, und `position: sticky` klebt an ihm statt am
-  // Fenster — also gar nicht mehr. Das hat die Story einmal lautlos gekippt.
+  // Fenster. Das hat die fruehere Story einmal lautlos gekippt; heute klebt nur
+  // noch der Seitenkopf.
+  assert.match(header, /className="sticky top-0/)
   assert.doesNotMatch(codeView, /overflow-x-hidden/)
   assert.match(view, /KEIN `overflow-x-hidden`/)
 })
@@ -532,7 +519,7 @@ test('Reduced Motion: wird erkannt und überall berücksichtigt', () => {
   assert.match(motion, /prefers-reduced-motion: reduce/)
   // Die Komponenten mit eigenem Zustand fragen selbst ab …
   for (const [name, quelle] of Object.entries({
-    HeroDemo: heroDemo, StoryStage: storyStage, PlusStage: plusStage, LandingView: view,
+    HeroDemo: heroDemo, AblaufKarten: ablauf, PlusStage: plusStage, LandingView: view,
   })) {
     assert.match(quelle, /useReducedMotion\(\)/, `${name} fragt reduzierte Bewegung nicht ab`)
   }
@@ -540,7 +527,7 @@ test('Reduced Motion: wird erkannt und überall berücksichtigt', () => {
   // waere vierfach dieselbe Abfrage) und reichen ihn an jede Animation weiter.
   assert.match(storyPanels, /interface PanelProps \{[\s\S]*?reduziert: boolean/)
   assert.match(storyPanels, /reduziert \? undefined :/)
-  assert.match(storyStage, /reduziert=\{reduziert\}/)
+  assert.match(ablauf, /reduziert=\{reduziert\}/)
 })
 
 test('Reduced Motion: der Ruhezustand zeigt den ENDzustand, nicht einen leeren', () => {
@@ -552,8 +539,6 @@ test('Reduced Motion: der Ruhezustand zeigt den ENDzustand, nicht einen leeren',
   assert.match(motion, /useState\(reduziert \? anzahl : 0\)/)
   // … und die Hero-Demo steht auf der letzten, aussagekräftigen Phase.
   assert.match(motion, /useState\(reduziert \? anzahl - 1 : 0\)/)
-  // Auch die Sprungnavigation kommt ohne Bewegung aus.
-  assert.match(storyStage, /behavior: reduziert \? 'auto' : 'smooth'/)
   // Reveal blendet nichts aus, wenn Bewegung reduziert ist.
   assert.match(motion, /if \(reduziert\) return \{ className: '', style: \{\} \}/)
 })
@@ -570,7 +555,7 @@ test('Reduced Motion: kein Dauer-Autoplay', () => {
 test('SEO: Inhalte werden nicht durch Animation aus dem DOM entfernt', () => {
   // Reveal setzt Opazität/Transform — es rendert NICHT bedingt.
   assert.doesNotMatch(view, /sichtbar &&\s*</)
-  assert.doesNotMatch(storyStage, /aktiv &&\s*</)
+  assert.doesNotMatch(ablauf, /(aktiv|sichtbar) &&\s*</)
   // Kein Canvas, kein Text nur in Bildern.
   assert.doesNotMatch(codeAlles, /<canvas|getContext\(/)
 })
@@ -578,10 +563,11 @@ test('SEO: Inhalte werden nicht durch Animation aus dem DOM entfernt', () => {
 test('SEO: die tragenden Texte stehen als echter Fliesstext in der Seite', () => {
   assert.match(view, /Gebrauchtwagen finden, prüfen und verkaufen\./)
   assert.match(view, /Drei Werkzeuge für drei Fragen/)
-  assert.match(storyStage, /Nicht irgendein Auto\. Das passende\./)
-  assert.match(storyStage, /Der Kaufpreis ist nicht die ganze Wahrheit\./)
-  assert.match(storyStage, /Bevor du kaufst: prüf genauer hin\./)
-  assert.match(storyStage, /Mehr Informationen\. Weniger Bauchgefühl\./)
+  assert.match(ablauf, /Finden, verstehen, prüfen, entscheiden/)
+  assert.match(ablauf, /titel: 'Das passende Modell finden'/)
+  assert.match(ablauf, /titel: 'Die laufenden Kosten kennen'/)
+  assert.match(ablauf, /titel: 'Das konkrete Fahrzeug prüfen'/)
+  assert.match(ablauf, /titel: 'Mit allen Informationen entscheiden'/)
   assert.match(view, /frage: 'Wie verkaufe ich gut\?', titel: 'VerkaufsCheck'/)
   assert.match(view, /Dein nächstes Auto beginnt mit einer besseren Entscheidung\./)
 })
@@ -654,9 +640,11 @@ test('Accessibility: Icon-only-Buttons tragen ein aria-label, Deko ist versteckt
   assert.equal(iconsOhneAria, null, `dekoratives Icon ohne aria-hidden: ${iconsOhneAria}`)
 })
 
-test('Accessibility: die ausgeblendeten Story-Schritte sind aria-hidden', () => {
-  // Sonst läse ein Screenreader vier Schritte gleichzeitig vor.
-  assert.match(storyStage, /aria-hidden=\{anteil <= 0\.5\}/)
+test('Accessibility: die Vorschauen sind aria-hidden, die Aussage steht im Fliesstext', () => {
+  // Sonst läse ein Screenreader jede Vorschau als zweiten Inhalt vor.
+  assert.match(ablauf, /aria-hidden="true"\s+data-ablauf-vorschau/)
+  assert.match(ablauf, /aria-labelledby="ablauf-titel"/)
+  assert.match(ablauf, /<h2 id="ablauf-titel"/)
 })
 
 // ── Polish-Pass: Hero-Groesse und menschliche Copy ──────────────────────────
@@ -698,7 +686,7 @@ test('E: keine Gedankenstriche in der sichtbaren Copy', () => {
   const treffer: string[] = []
   for (const [name, quelle] of Object.entries({
     LandingView: view, LandingHeader: header, LandingFooter: footer,
-    HeroDemo: heroDemo, StoryStage: storyStage, StoryPanels: storyPanels,
+    HeroDemo: heroDemo, AblaufKarten: ablauf, StoryPanels: storyPanels,
     PlusStage: plusStage, showcase, links, styles,
   })) {
     const code = ohneKommentare(quelle)
@@ -766,9 +754,11 @@ test('V2: drei Hauptwerkzeuge sind mit eigener Frage, eigenem Preis und eigener 
   assert.match(view, /preis: PREIS\.kaufcheck, zusatz: 'einmalig pro Check'/)
 })
 
-test('V2: Preise stehen vor der Story und sind aus der ersten Ansicht per Sprunglink erreichbar', () => {
+test('V2: Preise stehen vor dem Ablauf und sind aus der ersten Ansicht per Sprunglink erreichbar', () => {
   const v = ohneKommentare(view)
-  assert.ok(v.indexOf('<Abschnitt id="preise">') < v.indexOf('<StoryStage />'), 'Preisabschnitt vor der Story')
+  assert.ok(v.indexOf('<Abschnitt id="preise">') < v.indexOf('<AblaufKarten />'), 'Preisabschnitt vor dem Ablauf')
+  // und im Seitenkopf steht „Preise“ direkt nach „Produkte“
+  assert.ok(header.indexOf("href: '#preise'") < header.indexOf("href: '#ablauf'"), 'Navigation folgt der Seitenreihenfolge')
   assert.ok(v.indexOf('id="produkte"') < v.indexOf('<Abschnitt id="preise">'), 'Produkte vor den Preisen')
   assert.match(v, /<a href="#preise"[\s\S]{0,200}Preise ansehen/)
 })
@@ -776,13 +766,6 @@ test('V2: Preise stehen vor der Story und sind aus der ersten Ansicht per Sprung
 test('V2: VerkaufsCheck verspricht keine Wertermittlung, nur die grobe KI-Schätzung ohne Vergleichsinserate', () => {
   assert.doesNotMatch(ohneKommentare(alles), /Was ist dein Fahrzeug wert/)
   assert.match(view, /Grobe KI-Preisschätzung, keine externen Vergleichsinserate/)
-})
-
-test('V2: mobile Story zeigt nur die Bühne „Prüfen“, der Desktop alle vier', () => {
-  assert.match(storyStage, /const MOBIL_BUEHNE = 2/)
-  assert.match(storyStage, /\{i === MOBIL_BUEHNE && \(/)
-  // Desktop rendert weiterhin für jeden Schritt eine Bühne.
-  assert.match(storyStage, /<Buehne i=\{i\} aktiv=\{anteil > 0\.35\} reduziert=\{reduziert\} \/>/)
 })
 
 test('Mobiles Menü: Fokus in den Dialog, Escape schließt, Fokus zurück zum Menüknopf (Tastatur, WCAG 2.1.2/2.4.3)', () => {

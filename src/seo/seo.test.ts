@@ -256,7 +256,8 @@ test('dist: öffentliche Seiten sind vorgerendert mit korrektem Head', { skip: !
 
 test('dist: wesentlicher sichtbarer Inhalt steht im initialen HTML', { skip: !HAT_DIST }, () => {
   const erwartet: Record<string, RegExp[]> = {
-    '/': [/<h1[^>]*>Finde das Auto,/, /KaufCheck/, /VerkaufsCheck/, /ENFAL Plus/, /AutoFinder/, /16,99/, /keine Mindestlaufzeit/],
+    // Landingpage V2: neue H1 (vorher „Finde das Auto, …“). Geprüft bleibt, dass sie im initialen HTML steht.
+    '/': [/<h1[^>]*>Gebrauchtwagen finden, prüfen und verkaufen\./, /KaufCheck/, /VerkaufsCheck/, /ENFAL Plus/, /AutoFinder/, /16,99/, /keine Mindestlaufzeit/],
     '/autofinder': [/<h1[^>]*>Welches Auto/, /gepflegten Datenbank/],
     // H1 trägt die Suchintention ("Autokosten berechnen") und die Nutzerfrage.
     '/autokosten': [/<h1[^>]*>Autokosten berechnen/, /Was kostet dein Auto wirklich im Monat/,

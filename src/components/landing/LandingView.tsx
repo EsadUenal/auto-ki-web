@@ -7,7 +7,7 @@ import {
 import LandingHeader from './LandingHeader'
 import LandingFooter from './LandingFooter'
 import HeroDemo from './HeroDemo'
-import StoryStage from './StoryStage'
+import AblaufKarten from './AblaufKarten'
 import PlusStage from './PlusStage'
 import { reveal, useInView, useReducedMotion } from './motion'
 import { SHOWCASE_FAHRZEUG } from './showcase'
@@ -21,10 +21,10 @@ import { KONTINGENT, PREIS } from '../angebot'
 /**
  * ENFAL Landingpage.
  *
- * Die Seite ist als ABLAUF gebaut, nicht als Kartenstapel: Hero → Finden →
- * Verstehen → Prüfen → Entscheiden → Verkaufen → Plus → Preise → FAQ →
- * Abschluss. Wer scrollt, bekommt das Produkt erklärt, statt eine Liste von
- * Eigenschaften vorgelesen.
+ * Reihenfolge: Hero → Produkte (KaufCheck hervorgehoben) → Preise → Plus →
+ * So funktioniert ENFAL (vier Karten) → Warum ENFAL → FAQ → Abschluss.
+ * Die Seite scrollt durchgehend natürlich: kein klebender Abschnitt, keine
+ * Scrollstrecke, die den Nutzer festhält (Entscheidung 7 vom 22.12.2026).
  *
  * WAS HIER NICHT STEHEN DARF
  * --------------------------
@@ -181,10 +181,10 @@ function FaqEintrag({ frage, antwort }: { frage: string; antwort: string }) {
 export default function LandingView() {
   // WICHTIG: Der Wurzel-Container traegt bewusst KEIN `overflow-x-hidden`.
   // `overflow-x: hidden` zwingt `overflow-y` auf `auto` — der Container wird
-  // dadurch zum Scroll-Kontext, und `position: sticky` der Scroll-Story klebt
-  // dann an ihm statt am Fenster, also gar nicht mehr. Die dekorativen
-  // Lichtflaechen werden stattdessen von ihren eigenen Sektionen beschnitten,
-  // die bereits `overflow-hidden` tragen.
+  // dadurch zum eigenen Scroll-Kontext, und der klebende Seitenkopf haengte
+  // dann an ihm statt am Fenster. Die dekorativen Lichtflaechen werden
+  // stattdessen von ihren eigenen Sektionen beschnitten, die bereits
+  // `overflow-hidden` tragen.
   const reduziert = useReducedMotion()
   const k = SHOWCASE_FAHRZEUG
 
@@ -237,8 +237,8 @@ export default function LandingView() {
                 </h1>
 
                 <p className="mt-6 max-w-xl text-base sm:text-lg leading-relaxed text-gray-600">
-                  Der AutoFinder schlägt passende Modelle vor. Der KaufCheck prüft ein konkretes
-                  Fahrzeug vor dem Kauf. Der VerkaufsCheck bereitet deinen Verkauf vor.
+                  Der KaufCheck prüft ein konkretes Fahrzeug, bevor du kaufst. Der AutoFinder
+                  schlägt passende Modelle vor, der VerkaufsCheck bereitet deinen Verkauf vor.
                 </p>
 
                 <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -289,6 +289,7 @@ export default function LandingView() {
                 text: 'Prüft ein konkretes Inserat: Motor und Variante, bekannte Schwachstellen der Baureihe, Wartung, Rückrufe und wie belastbar die Datenlage ist.',
                 preis: PREIS.kaufcheck, zusatz: 'einmalig pro Check',
                 punkte: ['Fragen an den Verkäufer und Prüfpunkte für die Besichtigung', 'Mit Konto, Guthaben verfällt nicht'],
+                hervor: true,
               },
               {
                 icon: <TrendingUp size={20} aria-hidden="true" />, farbe: 'text-blue-600 bg-blue-50',
@@ -298,8 +299,21 @@ export default function LandingView() {
                 punkte: ['Grobe KI-Preisschätzung, keine externen Vergleichsinserate', 'Mit Konto, Guthaben verfällt nicht'],
               },
             ].map((w, i) => (
-              <Reveal key={w.titel} verzoegerung={i * 90}>
-                <article className="flex h-full flex-col rounded-2xl border border-[#e6ded2] bg-white p-6 shadow-[0_16px_36px_-28px_rgba(40,25,10,0.35)]">
+              // Der KaufCheck ist das zentrale Produkt: hervorgehoben und mobil zuerst.
+              <Reveal key={w.titel} verzoegerung={i * 90} className={w.hervor ? 'order-first md:order-none' : ''}>
+                <article
+                  data-produkt-karte={w.titel}
+                  className={`flex h-full flex-col rounded-2xl border bg-white p-6 ${
+                    w.hervor
+                      ? 'border-orange-300 shadow-[0_24px_50px_-30px_rgba(249,115,22,0.55)] ring-1 ring-orange-200'
+                      : 'border-[#e6ded2] shadow-[0_16px_36px_-28px_rgba(40,25,10,0.35)]'
+                  }`}
+                >
+                  {w.hervor && (
+                    <span className="mb-3 inline-block self-start rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                      Kernstück von ENFAL
+                    </span>
+                  )}
                   <div className="flex items-center gap-3">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${w.farbe}`}>{w.icon}</span>
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">{w.frage}</p>
@@ -385,7 +399,7 @@ export default function LandingView() {
                   }`}>
                     {p.hervor && (
                       <span className="mb-3 inline-block rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                        Bestes Verhältnis
+                        Für mehrere Fahrzeuge
                       </span>
                     )}
                     <p className="text-sm font-semibold text-gray-500">{p.titel}</p>
@@ -412,11 +426,11 @@ export default function LandingView() {
           </Abschnitt>
         </div>
 
-        {/* ── Die Story: Finden → Verstehen → Prüfen → Entscheiden ──────── */}
-        <StoryStage />
-
-        {/* ── ENFAL Plus ────────────────────────────────────────────────── */}
+        {/* ── ENFAL Plus: direkt unter den Preisen, ohne die Zahlen zu wiederholen ── */}
         <PlusStage />
+
+        {/* ── So funktioniert ENFAL: vier kompakte Karten ───────────────── */}
+        <AblaufKarten />
 
         {/* ── Warum ENFAL: drei Prinzipien ──────────────────────────────── */}
         <Abschnitt>

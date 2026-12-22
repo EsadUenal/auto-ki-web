@@ -1,9 +1,8 @@
 import { berechne, type AutokostenForm } from '../autokosten/logic'
 import { HERO_KANDIDAT } from './heroFixture'
-import { KONTINGENT } from '../angebot'
 
 /**
- * Ein einziges Fahrzeug trägt die gesamte Scroll-Story: BMW 1er F40 118i.
+ * Ein einziges Fahrzeug trägt Hero und die vier Ablauf-Karten: BMW 1er F40 118i.
  *
  * FINDEN → VERSTEHEN → PRÜFEN → ENTSCHEIDEN zeigen nacheinander dasselbe Auto.
  * Das ist die eigentliche Aussage der Seite — die Werkzeuge greifen ineinander,
@@ -104,14 +103,6 @@ export const SHOWCASE_KOSTEN_TEILE = SHOWCASE_KOSTEN.posten.map((p) => ({
   monat: p.monat,
 }))
 
-/** Die vier Schritte der Story — auch die Sprungmarken der Sticky-Navigation. */
-export const STORY_SCHRITTE = [
-  { id: 'finden',      label: 'Finden',      kicker: 'AutoFinder' },
-  { id: 'verstehen',   label: 'Verstehen',   kicker: 'Autokosten' },
-  { id: 'pruefen',     label: 'Prüfen',      kicker: 'KaufCheck' },
-  { id: 'entscheiden', label: 'Entscheiden', kicker: 'Dein Ergebnis' },
-] as const
-
 /** Die Suchanforderungen, die im Hero sichtbar „eingegeben" werden. */
 export const SHOWCASE_ANFORDERUNGEN = [
   { label: 'Budget',       wert: '12.000 – 22.000 €' },
@@ -127,11 +118,3 @@ export const SHOWCASE_WEITERE = [
   { marke: 'Opel',    modell: 'Corsa', generation: 'F',                 motor: '1.2 (100 PS)', ps: 100, fit: 93 },
   { marke: 'Audi',    modell: 'A1',    generation: 'GB',                motor: '25 TFSI',      ps: 95,  fit: 93 },
 ]
-
-/** Was im Plus-Tarif monatlich enthalten ist (Pricing V1, unverändert). */
-export const PLUS_KONTINGENTE = [
-  { label: 'KaufChecks',        anzahl: KONTINGENT.plusKaufchecks,     einheit: 'pro Monat' },
-  { label: 'VerkaufsCheck',     anzahl: KONTINGENT.plusVerkaufschecks, einheit: 'pro Monat' },
-  { label: 'AutoFinder-Suchen', anzahl: KONTINGENT.autofinderPlus,     einheit: 'pro Monat' },
-  { label: 'KI-Chat',           anzahl: KONTINGENT.chatPlus,           einheit: 'Nachrichten' },
-] as const

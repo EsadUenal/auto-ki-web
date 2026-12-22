@@ -15,8 +15,8 @@ import { useDunkelDarunter } from './motion'
 
 const NAV = [
   { href: '#produkte',   label: 'Produkte' },
-  { href: '#ablauf',     label: "So funktioniert's" },
   { href: '#preise',     label: 'Preise' },
+  { href: '#ablauf',     label: "So funktioniert's" },
   { href: '#faq',        label: 'FAQ' },
 ]
 
