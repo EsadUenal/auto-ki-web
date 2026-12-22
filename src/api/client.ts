@@ -206,6 +206,26 @@ export async function apiVerifyEmail(token: string): Promise<void> {
   }
 }
 
+/** Fordert einen Link zum Zurücksetzen an. Der Server antwortet immer gleich (kein Hinweis, ob ein Konto existiert). */
+export async function apiPasswortVergessen(email: string): Promise<string> {
+  const res = await authFetch('/passwort-vergessen', { method: 'POST', body: JSON.stringify({ email }) })
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data ? extractMessage(data) : consumerServiceError('Die Anforderung', res.status))
+  const n = (data as { nachricht?: unknown } | null)?.nachricht
+  return typeof n === 'string' ? n : 'Wenn zu dieser Adresse ein Konto besteht, haben wir dir einen Link geschickt.'
+}
+
+/** Setzt das Passwort mit dem Einmal-Link neu. Danach sind alle Sitzungen beendet. */
+export async function apiPasswortZuruecksetzen(token: string, neuesPasswort: string): Promise<void> {
+  const res = await authFetch('/passwort-zuruecksetzen', {
+    method: 'POST', body: JSON.stringify({ token, neues_passwort: neuesPasswort }),
+  })
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null)
+    throw new Error(data ? extractMessage(data) : consumerServiceError('Das Speichern', res.status))
+  }
+}
+
 /** Fordert einen neuen Bestätigungslink an (nur angemeldet). true = bereits bestätigt. */
 export async function apiResendVerification(): Promise<boolean> {
   const res = await authFetch('/resend-verification', { method: 'POST' })

@@ -33,6 +33,8 @@ const PRIVAT = [
   '/impressum', '/datenschutz', '/agb', '/widerruf',
   // Landeseite des Bestätigungslinks: persönlicher Einmal-Link, nie indexieren.
   '/email-bestaetigen',
+  // Passwort zurücksetzen (R-05): Formular und persönlicher Einmal-Link, nie indexieren.
+  '/passwort-vergessen', '/passwort-zuruecksetzen',
   // Closed-Beta-Einladung: ebenfalls ein persönlicher Einmal-Link. Die Seite
   // darf nicht in den Index — weder die Route selbst noch ein Hinweis darauf,
   // dass es eine geschlossene Beta gibt, gehört in eine Suchmaschine.

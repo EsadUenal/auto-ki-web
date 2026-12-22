@@ -198,6 +198,13 @@ export default function LoginView() {
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              {mode === 'login' && (
+                <p className="mt-2 text-right text-xs">
+                  <Link to="/passwort-vergessen" style={{ color: 'rgba(249,115,22,0.9)' }} className="hover:underline">
+                    Passwort vergessen?
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* Confirm Password (Register only) */}

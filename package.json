@@ -18,7 +18,8 @@
     "test:sidebar": "node --test src/components/sidebar.test.ts",
     "test:historie": "node --test src/api/historie.test.ts",
     "test:beta": "node --test src/components/beta.test.ts",
-    "test:copy": "node --test src/components/copy.test.ts"
+    "test:copy": "node --test src/components/copy.test.ts",
+    "test:passwort": "node --test src/components/passwort.test.ts"
   },
   "dependencies": {
     "react": "^18.2.0",
